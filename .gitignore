@@ -47,3 +47,10 @@ open-design-setup.exe
 
 .vercel
 scripts/
+
+# discovery: локальные черновики, каталог и кеш эмбеддингов
+.data/
+# discovery-скрипты расписания должны попадать в репозиторий
+!scripts/
+!scripts/local-cron-discover.sh
+!scripts/com.mentoria.discover.plist

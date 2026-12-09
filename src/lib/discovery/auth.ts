@@ -1,0 +1,82 @@
+import crypto from 'node:crypto';
+import { NextResponse } from 'next/server';
+
+/**
+ * Доступ к `/api/discover*`.
+ *
+ * Зачем: пайплайн умеет запускать LLM-обход (это деньги), публиковать и отклонять записи,
+ * снимать их с публикации. Пока эндпоинты были открыты, любой, кто знал URL, мог нажать
+ * «запустить обход» или опубликовать мусор — `CRON_SECRET` защищал только `/api/cron/discover`.
+ *
+ * Токен берётся из `ADMIN_TOKEN` и принимается в трёх видах:
+ *   Authorization: Bearer <ADMIN_TOKEN>
+ *   X-Admin-Token: <ADMIN_TOKEN>
+ *   ?token=<ADMIN_TOKEN>          (для curl и launchd-скрипта)
+ *
+ * Если `ADMIN_TOKEN` не задан: локально (не production) пускаем — панель под рукой;
+ * в production отвечаем 503. Отказ лучше дыры: иначе публикация открыта всем.
+ */
+const TOKEN_ENV = 'ADMIN_TOKEN';
+
+function tokenFrom(request: Request): string | null {
+  const auth = request.headers.get('authorization');
+  if (auth && auth.toLowerCase().startsWith('bearer ')) {
+    const value = auth.slice(7).trim();
+    if (value) return value;
+  }
+
+  const header = request.headers.get('x-admin-token');
+  if (header && header.trim()) return header.trim();
+
+  const query = new URL(request.url).searchParams.get('token');
+  if (query && query.trim()) return query.trim();
+
+  return null;
+}
+
+/** Сравнение без утечки длины/префикса. */
+function sameToken(provided: string, expected: string): boolean {
+  const left = Buffer.from(provided, 'utf8');
+  const right = Buffer.from(expected, 'utf8');
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+export type AdminCheck = { ok: true } | { ok: false; response: NextResponse };
+
+export function checkAdmin(request: Request, env: NodeJS.ProcessEnv = process.env): AdminCheck {
+  const expected = (env[TOKEN_ENV] ?? '').trim();
+
+  if (!expected) {
+    if (env.NODE_ENV === 'production') {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: 'ADMIN_TOKEN не задан: админ-API выключен. Задайте ADMIN_TOKEN в окружении.' },
+          { status: 503 }
+        ),
+      };
+    }
+    return { ok: true };
+  }
+
+  const provided = tokenFrom(request);
+  if (provided && sameToken(provided, expected)) return { ok: true };
+
+  return {
+    ok: false,
+    response: NextResponse.json(
+      { error: 'Нужен админ-токен (ADMIN_TOKEN): Authorization: Bearer <token>' },
+      { status: 401 }
+    ),
+  };
+}
+
+/**
+ * Для роутов: `const denied = requireAdmin(request); if (denied) return denied;`
+ * Возвращает готовый ответ об отказе или `null`, если доступ разрешён.
+ */
+export function requireAdmin(request: Request): NextResponse | null {
+  const check = checkAdmin(request);
+  return check.ok ? null : check.response;
+}

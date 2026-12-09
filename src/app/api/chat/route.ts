@@ -1,49 +1,95 @@
 import { NextResponse } from 'next/server';
-import OpenAI from 'openai';
+import { aiClient, hasAI, QWEN_MODEL } from '@/lib/ai/qwen';
+import { formatContext, searchCatalog } from '@/lib/rag';
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+export const dynamic = 'force-dynamic';
+
+interface ChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
+
+interface Profile {
+  grade?: number;
+  interests?: string[];
+  goals?: string[];
+  country?: string;
+}
 
 export async function POST(request: Request) {
   try {
-    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your-openai-key') {
-      return NextResponse.json({ error: 'OpenAI API key is not configured' }, { status: 500 });
+    if (!hasAI()) {
+      return NextResponse.json(
+        { error: 'AI is not configured: set QWEN_API_KEY or OPENAI_API_KEY' },
+        { status: 500 }
+      );
     }
 
-    const { messages, profile } = await request.json();
+    const { messages, profile } = (await request.json()) as {
+      messages?: ChatMessage[];
+      profile?: Profile;
+    };
 
-    if (!messages || !Array.isArray(messages)) {
+    if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Messages are required' }, { status: 400 });
     }
 
-    const systemPrompt = `You are Jarvis, an AI education assistant for Mentoria Hub. You help students find educational opportunities, courses, and provide guidance.
+    const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
 
-Student Profile:
-${profile ? `- Grade: ${profile.grade || 'Unknown'}
-- Interests: ${profile.interests?.join(', ') || 'Unknown'}
-- Goals: ${profile.goals?.join(', ') || 'Unknown'}` : 'No profile available'}
+    // RAG: достаём из каталога только релевантные записи, а не весь список
+    const retrieved = await searchCatalog(lastUserMessage, {
+      topK: 5,
+      grade: typeof profile?.grade === 'number' ? profile.grade : null,
+    });
+    const context = formatContext(retrieved);
 
-Be helpful, encouraging, and concise. Provide specific recommendations when possible.`;
+    const systemPrompt = `Ты — Джарвис, AI-наставник платформы Mentoria Hub (образовательные возможности и асинхронные курсы для школьников Казахстана и СНГ).
 
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+Профиль ученика:
+${profile ? `- Класс: ${profile.grade ?? 'не указан'}
+- Интересы: ${profile.interests?.join(', ') || 'не указаны'}
+- Цели: ${profile.goals?.join(', ') || 'не указаны'}
+- Страна: ${profile.country ?? 'не указана'}` : 'Профиль недоступен'}
+
+Каталог платформы (единственный источник фактов о возможностях и курсах):
+${context}
+
+Правила:
+1. Рекомендуй только записи из каталога выше. Не придумывай названия, дедлайны и условия.
+2. Если в каталоге нет подходящего — прямо скажи, что сейчас такого нет, и предложи, что есть близкого.
+3. Для каждой рекомендации указывай название и, если есть, дедлайн.
+4. Отвечай коротко и по делу, на языке ученика (русский/английский).`;
+
+    const client = aiClient();
+    const completion = await client.chat.completions.create({
+      model: QWEN_MODEL,
       messages: [
         { role: 'system', content: systemPrompt },
-        ...messages
+        ...messages.filter((m) => m.role !== 'system').slice(-8),
       ],
-      temperature: 0.7,
-      max_tokens: 500,
+      temperature: 0.4,
+      max_tokens: 700,
     });
 
+    const answer = completion.choices[0]?.message?.content?.trim() ?? '';
+
     return NextResponse.json({
-      message: completion.choices[0].message.content,
+      // `response` — поле, которое читает AssistantPanel
+      response: answer,
+      message: answer,
+      sources: retrieved.map(({ doc, score, matchedBy }) => ({
+        id: doc.id,
+        type: doc.type,
+        title: doc.title,
+        link: doc.link ?? null,
+        category: doc.category,
+        deadline: doc.deadline ?? null,
+        score: Number(score.toFixed(3)),
+        matchedBy,
+      })),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Chat API error:', error);
-    return NextResponse.json(
-      { error: 'Failed to generate response' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to generate response' }, { status: 500 });
   }
 }

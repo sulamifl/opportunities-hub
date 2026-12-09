@@ -1,0 +1,527 @@
+import crypto from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { RawItem } from './collect';
+import type { ExtractedOpportunity } from './extract';
+import { calibrateConfidence, isExpired } from './score';
+import { findDuplicateGroups } from './dedupe';
+import type {
+  BatchReviewOptions,
+  BatchReviewResult,
+  CatalogFactUpdate,
+  CatalogOpportunity,
+  DedupeResult,
+  DraftOpportunity,
+  DraftStats,
+  DraftStatus,
+  RecalibrateResult,
+  SaveResult,
+} from './store';
+
+/**
+ * Прод-хранилище: те же таблицы, что использует каталог и админка Supabase.
+ * Активируется переменными окружения:
+ *   DISCOVERY_STORE=supabase
+ *   NEXT_PUBLIC_SUPABASE_URL=...
+ *   SUPABASE_SERVICE_ROLE_KEY=...   (service_role обходит RLS, обычный anon — нет)
+ * Схема: supabase/migrations/004_discovery.sql
+ */
+
+const TEACHER_PATTERN = /(педагог|учител|мұғалім|ұстаз|преподавател|воспитател)/i;
+const STUDENT_PATTERN = /(школьник|оқушы|учащ|сынып|класс|олимпиад)/i;
+
+/** То же, что `isTargetAudience()` в store: 8–11 классы, не вуз и не учительские конкурсы. */
+function isAudienceForSchool(gradeMin: number | null, title: string | null | undefined): boolean {
+  if ((gradeMin ?? 0) >= 12) return false;
+  const text = title ?? '';
+  return !(TEACHER_PATTERN.test(text) && !STUDENT_PATTERN.test(text));
+}
+
+function hashUrl(url: string): string {
+  return crypto.createHash('sha1').update(url.trim().toLowerCase()).digest('hex').slice(0, 16);
+}
+
+let cached: SupabaseClient | null = null;
+
+export function isSupabaseStore(): boolean {
+  return (
+    process.env.DISCOVERY_STORE === 'supabase' &&
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
+  );
+}
+
+function db(): SupabaseClient {
+  if (!cached) {
+    cached = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL as string,
+      process.env.SUPABASE_SERVICE_ROLE_KEY as string,
+      { auth: { persistSession: false } }
+    );
+  }
+  return cached;
+}
+
+interface OpportunityRow {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  format: string;
+  grade_min: number | null;
+  grade_max: number | null;
+  deadline: string | null;
+  requirements: string[] | null;
+  benefits: string[] | null;
+  link: string | null;
+  image_url: string | null;
+  is_featured: boolean | null;
+  status: DraftStatus | 'published';
+  confidence: number | string | null;
+  source: string | null;
+  source_url: string | null;
+  language: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+function toDraft(row: OpportunityRow): DraftOpportunity {
+  return {
+    id: row.source_url ? hashUrl(row.source_url) : row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    format: row.format,
+    gradeMin: row.grade_min,
+    gradeMax: row.grade_max,
+    deadline: row.deadline,
+    requirements: row.requirements ?? [],
+    benefits: row.benefits ?? [],
+    language: row.language ?? 'ru',
+    link: row.source_url ?? row.link ?? '',
+    sourceId: row.source ?? 'supabase',
+    sourceName: row.source ?? 'Supabase',
+    confidence: row.confidence === null ? 0.5 : Number(row.confidence),
+    status: row.status === 'published' ? 'approved' : row.status,
+    foundAt: row.created_at,
+    reviewedAt: row.updated_at ?? undefined,
+  };
+}
+
+function toCatalog(row: OpportunityRow): CatalogOpportunity {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    format: row.format,
+    grade_min: row.grade_min,
+    grade_max: row.grade_max,
+    deadline: row.deadline,
+    requirements: row.requirements ?? [],
+    benefits: row.benefits ?? [],
+    link: row.link ?? row.source_url ?? '',
+    image_url: row.image_url,
+    is_featured: Boolean(row.is_featured),
+    source: row.source ?? 'manual',
+    created_at: row.created_at,
+    updated_at: row.updated_at ?? row.created_at,
+  };
+}
+
+/** Снимает с публикации просроченные записи: published → rejected (каталог читает published). */
+export async function remoteWithdrawPublished(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const { data, error } = await db()
+    .from('opportunities')
+    .update({ status: 'rejected', updated_at: new Date().toISOString() })
+    .in('id', ids)
+    .select('id');
+  if (error) throw new Error(`Supabase withdrawPublished: ${error.message}`);
+  return data?.length ?? 0;
+}
+
+export async function remoteUpdateCatalogFacts(updates: CatalogFactUpdate[]): Promise<number> {
+  const now = new Date().toISOString();
+  let changed = 0;
+
+  await Promise.all(
+    updates.map(async (update) => {
+      const patch: Record<string, unknown> = { updated_at: now };
+      if (update.deadline) patch.deadline = update.deadline;
+      if (update.gradeMin != null) patch.grade_min = update.gradeMin;
+      if (update.gradeMax != null) patch.grade_max = update.gradeMax;
+      if (Object.keys(patch).length === 1) return;
+
+      const { error } = await db().from('opportunities').update(patch).eq('id', update.id);
+      if (!error) changed += 1;
+    })
+  );
+
+  return changed;
+}
+
+export async function remoteReadCatalog(): Promise<CatalogOpportunity[]> {
+  const { data, error } = await db()
+    .from('opportunities')
+    .select('*')
+    .in('status', ['published', 'approved'])
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(`Supabase readCatalog: ${error.message}`);
+  return (data as OpportunityRow[]).map(toCatalog);
+}
+
+export async function remoteListDrafts(status?: DraftStatus): Promise<DraftOpportunity[]> {
+  const statuses = status === 'approved' ? ['approved', 'published'] : [status ?? 'draft'];
+  const { data, error } = await db()
+    .from('opportunities')
+    .select('*')
+    .in('status', statuses)
+    .order('confidence', { ascending: false });
+
+  if (error) throw new Error(`Supabase listDrafts: ${error.message}`);
+  return (data as OpportunityRow[]).map(toDraft);
+}
+
+export async function remoteGetKnownIds(): Promise<Set<string>> {
+  const { data, error } = await db().from('opportunities').select('id, source_url');
+  if (error) throw new Error(`Supabase getKnownIds: ${error.message}`);
+
+  const ids = new Set<string>();
+  for (const row of data as { id: string; source_url: string | null }[]) {
+    ids.add(row.id);
+    if (row.source_url) ids.add(hashUrl(row.source_url));
+  }
+  return ids;
+}
+
+export async function remoteSaveExtracted(
+  pairs: { item: RawItem; extracted: ExtractedOpportunity }[]
+): Promise<SaveResult> {
+  if (pairs.length === 0) return { added: 0, skipped: 0, expired: 0, offTarget: 0 };
+
+  const now = new Date();
+  let expired = 0;
+  let offTarget = 0;
+
+  const rows = pairs.map(({ item, extracted }) => {
+    // Срок подачи прошёл или запись не для 8–11 классов — не держим её в очереди.
+    const past = isExpired(extracted.deadline, now);
+    // Логика аудитории продублирована, чтобы не тянуть значение из store (store импортирует remote).
+    const offAudience = !isAudienceForSchool(extracted.gradeMin, extracted.title);
+    if (past) expired += 1;
+    else if (offAudience) offTarget += 1;
+
+    return {
+      title: extracted.title,
+      description: extracted.description,
+      category: extracted.category,
+      format: extracted.format,
+      grade_min: extracted.gradeMin,
+      grade_max: extracted.gradeMax,
+      deadline: extracted.deadline,
+      requirements: extracted.requirements,
+      benefits: extracted.benefits,
+      link: item.url,
+      source_url: item.url,
+      source: item.sourceName,
+      language: extracted.language,
+      confidence: extracted.confidence,
+      status: past || offAudience ? ('rejected' as const) : ('draft' as const),
+      is_featured: false,
+    };
+  });
+
+  const { data, error } = await db()
+    .from('opportunities')
+    .upsert(rows, { onConflict: 'source_url', ignoreDuplicates: true })
+    .select('id');
+
+  if (error) throw new Error(`Supabase saveExtracted: ${error.message}`);
+
+  const inserted = data?.length ?? 0;
+  // inserted включает и отсеянные — их не показываем как пополнение очереди.
+  const added = Math.max(0, inserted - expired - offTarget);
+  return { added, skipped: rows.length - inserted, expired, offTarget };
+}
+
+export async function remoteReviewDraft(
+  id: string,
+  action: 'approve' | 'reject'
+): Promise<{ draft: DraftOpportunity } | { error: string }> {
+  const known = await remoteGetKnownIds();
+  const byUrl = known.has(id);
+
+  let query = db().from('opportunities').select('*');
+  const { data: rows, error: readError } = await query;
+  if (readError) return { error: readError.message };
+
+  const all = rows as OpportunityRow[];
+  const target = all.find((row) => row.id === id || (byUrl && row.source_url && hashUrl(row.source_url) === id));
+  if (!target) return { error: 'Draft not found' };
+
+  const { error } = await db()
+    .from('opportunities')
+    .update({
+      status: action === 'approve' ? 'published' : 'rejected',
+      is_featured: action === 'approve' ? Number(target.confidence ?? 0) >= 0.65 : false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', target.id);
+
+  if (error) return { error: error.message };
+
+  return { draft: toDraft({ ...target, status: action === 'approve' ? 'published' : 'rejected' }) };
+}
+
+/** Тот же порог, что `DEDUPE_THRESHOLD` в store. */
+const DEDUPE_THRESHOLD = 0.6;
+
+interface BatchRow {
+  id: string;
+  confidence: number | string | null;
+  status: string;
+  source_url: string | null;
+  grade_min: number | null;
+  title: string | null;
+  deadline: string | null;
+  description: string | null;
+  link: string | null;
+}
+
+export async function remoteBatchReview(
+  action: 'approve' | 'reject',
+  options: BatchReviewOptions = {}
+): Promise<BatchReviewResult> {
+  const { data, error } = await db()
+    .from('opportunities')
+    .select('id, confidence, status, source_url, grade_min, title, deadline, description, link');
+  if (error) throw new Error(`Supabase batchReview: ${error.message}`);
+
+  const rows = data as BatchRow[];
+  const wanted = new Set(options.ids ?? []);
+  const status = options.status ?? 'draft';
+  const threshold = options.threshold ?? (action === 'approve' ? 0.6 : 0.45);
+
+  let targets = rows.filter((row) => {
+    if (wanted.size > 0) {
+      return wanted.has(row.id) || (row.source_url ? wanted.has(hashUrl(row.source_url)) : false);
+    }
+    if (row.status !== status) return false;
+    const confidence = row.confidence === null ? 0.5 : Number(row.confidence);
+    // grade_min 12 — вуз/аспирантура, вне аудитории 8–11 классов: порогом не публикуем.
+    if (action === 'approve') return confidence >= threshold && (row.grade_min ?? 0) < 12;
+    return confidence < threshold;
+  });
+
+  // Одна возможность — одна запись: ru/kz дубль уже опубликованного не публикуем второй раз.
+  let duplicates = 0;
+  if (action === 'approve' && targets.length > 0) {
+    const published = rows.filter((row) => row.status !== 'draft' && row.status !== 'rejected');
+    const candidateIds = new Set(targets.map((row) => row.id));
+    const publishedIds = new Set(published.map((row) => row.id));
+    const groups = await findDuplicateGroups(
+      [...published, ...targets].map((row) => ({
+        id: row.id,
+        title: row.title ?? '',
+        link: row.link,
+        deadline: row.deadline,
+        description: row.description,
+      })),
+      { threshold: DEDUPE_THRESHOLD }
+    );
+    const dropIds = new Set<string>();
+    for (const group of groups) {
+      const members = [group.keep, ...group.drop];
+      const drop = members.some((id) => publishedIds.has(id))
+        ? members.filter((id) => candidateIds.has(id) && !publishedIds.has(id))
+        : group.drop.filter((id) => candidateIds.has(id));
+      drop.forEach((id) => dropIds.add(id));
+    }
+    if (dropIds.size > 0) {
+      targets = targets.filter((row) => !dropIds.has(row.id));
+      duplicates = dropIds.size;
+    }
+  }
+
+  if (targets.length === 0) return { action, matched: 0, changed: 0, ids: [], duplicates };
+
+  const ids = targets.map((row) => row.id);
+  const { error: updateError } = await db()
+    .from('opportunities')
+    .update({
+      status: action === 'approve' ? 'published' : 'rejected',
+      updated_at: new Date().toISOString(),
+    })
+    .in('id', ids);
+  if (updateError) throw new Error(`Supabase batchReview update: ${updateError.message}`);
+
+  if (action === 'approve') {
+    const featured = targets
+      .filter((row) => Number(row.confidence ?? 0) >= 0.65)
+      .map((row) => row.id);
+    if (featured.length > 0) {
+      await db().from('opportunities').update({ is_featured: true }).in('id', featured);
+    }
+  }
+
+  return {
+    action,
+    matched: targets.length,
+    changed: targets.length,
+    ids: targets.map((row) => (row.source_url ? hashUrl(row.source_url) : row.id)),
+    duplicates,
+  };
+}
+
+/** Чистка каталога от кросс-языковых дублей в Supabase. */
+export async function remoteDedupeCatalog(
+  options: { apply?: boolean; threshold?: number } = {}
+): Promise<DedupeResult> {
+  const { data, error } = await db()
+    .from('opportunities')
+    .select('id, title, description, deadline, status, link')
+    .neq('status', 'draft')
+    .neq('status', 'rejected');
+  if (error) throw new Error(`Supabase dedupeCatalog: ${error.message}`);
+
+  const rows = (data ?? []) as Array<{
+    id: string;
+    title: string | null;
+    description: string | null;
+    deadline: string | null;
+    link: string | null;
+  }>;
+
+  const groups = await findDuplicateGroups(
+    rows.map((row) => ({
+      id: row.id,
+      title: row.title ?? '',
+      link: row.link,
+      deadline: row.deadline,
+      description: row.description,
+    })),
+    { threshold: options.threshold ?? DEDUPE_THRESHOLD }
+  );
+
+  const drops = groups.flatMap((group) => group.drop);
+  if (options.apply !== false && drops.length > 0) await remoteWithdrawPublished(drops);
+
+  return { checked: rows.length, duplicates: drops.length, groups };
+}
+
+export async function remoteRecalibrateDrafts(
+  options: { status?: DraftStatus } = {}
+): Promise<RecalibrateResult> {
+  let query = db()
+    .from('opportunities')
+    .select('id, title, description, deadline, grade_min, grade_max, requirements, benefits, language, source, link, source_url, confidence, status');
+  if (options.status) query = query.eq('status', options.status);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Supabase recalibrate: ${error.message}`);
+
+  const rows = data as OpportunityRow[];
+  const summarize = (values: number[]) => {
+    if (values.length === 0) return { min: 0, max: 0, avg: 0, high: 0 };
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    return {
+      min: Math.min(...values),
+      max: Math.max(...values),
+      avg: Math.round((sum / values.length) * 100) / 100,
+      high: values.filter((v) => v >= 0.7).length,
+    };
+  };
+
+  const before = summarize(rows.map((row) => (row.confidence === null ? 0.5 : Number(row.confidence))));
+
+  let changed = 0;
+  const nowDate = new Date();
+  const nowIso = nowDate.toISOString();
+  const isOffAudience = (row: OpportunityRow) => (row.grade_min ?? 0) >= 12;
+  const expiredRows = rows.filter(
+    (row) => row.status === 'draft' && isExpired(row.deadline ?? null, nowDate)
+  );
+  const offTargetRows = rows.filter(
+    (row) => row.status === 'draft' && !isExpired(row.deadline ?? null, nowDate) && isOffAudience(row)
+  );
+
+  await Promise.all(
+    rows.map(async (row) => {
+      // Просроченное и внеаудиторное не пересчитываем — сразу снимаем с очереди.
+      if (row.status === 'draft' && (isExpired(row.deadline ?? null, nowDate) || isOffAudience(row))) {
+        const { error: expireError } = await db()
+          .from('opportunities')
+          .update({ status: 'rejected', updated_at: nowIso })
+          .eq('id', row.id);
+        if (!expireError) changed += 1;
+        return;
+      }
+
+      const { score } = calibrateConfidence({
+        url: row.source_url ?? row.link,
+        title: row.title,
+        description: row.description,
+        deadline: row.deadline,
+        gradeMin: row.grade_min,
+        gradeMax: row.grade_max,
+        requirements: row.requirements,
+        benefits: row.benefits,
+        language: row.language,
+        sourceName: row.source,
+        llmConfidence: 0.6,
+      });
+      if (score === Number(row.confidence)) return;
+      const { error: updateError } = await db()
+        .from('opportunities')
+        .update({ confidence: score, updated_at: nowIso })
+        .eq('id', row.id);
+      if (!updateError) changed += 1;
+    })
+  );
+
+  const after = summarize(
+    rows.map((row) => {
+      const { score } = calibrateConfidence({
+        url: row.source_url ?? row.link,
+        title: row.title,
+        description: row.description,
+        deadline: row.deadline,
+        gradeMin: row.grade_min,
+        gradeMax: row.grade_max,
+        requirements: row.requirements,
+        benefits: row.benefits,
+        language: row.language,
+        sourceName: row.source,
+        llmConfidence: 0.6,
+      });
+      return score;
+    })
+  );
+
+  return {
+    total: rows.length,
+    changed,
+    expired: expiredRows.length,
+    offTarget: offTargetRows.length,
+    before,
+    after,
+  };
+}
+
+export async function remoteDraftStats(): Promise<DraftStats> {
+  const { data, error } = await db().from('opportunities').select('status, source');
+  if (error) throw new Error(`Supabase draftStats: ${error.message}`);
+
+  const rows = data as { status: string; source: string | null }[];
+  const count = (statuses: string[]) => rows.filter((r) => statuses.includes(r.status)).length;
+
+  return {
+    draft: count(['draft']),
+    approved: count(['approved', 'published']),
+    rejected: count(['rejected']),
+    total: rows.length,
+    catalog: count(['approved', 'published']),
+    sources: new Set(rows.map((r) => r.source).filter(Boolean)).size,
+  };
+}

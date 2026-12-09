@@ -1,0 +1,31 @@
+import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/discovery/auth';
+import { refreshCatalogDeadlines } from '@/lib/discovery/run';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Второй проход по опубликованным записям каталога: дочитывает страницу и вытаскивает
+ * срок подачи и классы. POST { "limit": 24 } — необязательно.
+ */
+export async function POST(request: Request) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+
+  let body: { limit?: number } = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+
+  try {
+    const report = await refreshCatalogDeadlines({ limit: body.limit });
+    return NextResponse.json(report);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Deadline refresh failed' },
+      { status: 500 }
+    );
+  }
+}
