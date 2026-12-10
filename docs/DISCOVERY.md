@@ -387,14 +387,32 @@ vercel env add ADMIN_TOKEN preview
 из статичного HTML сезона, а не со страницы события. Пять постов Дарына, у которых срока нет
 на странице, остаются без даты — это видно в `found`, а не маскируется числом.
 
-**Локально (launchd, macOS)**:
+**Локально (launchd, macOS)** — это сейчас единственное место, где поиск идёт сам:
 
 ```sh
-cp scripts/com.mentoria.discover.plist ~/Library/LaunchAgents/
-# заменить /ABSOLUTE/PATH/TO на путь к папке проекта
+PROJECT=/ABSOLUTE/PATH/TO/opportunities-hub
+sed "s#/ABSOLUTE/PATH/TO/opportunities-hub#${PROJECT}#g" scripts/com.mentoria.discover.plist \
+  > ~/Library/LaunchAgents/com.mentoria.discover.plist
+plutil -lint ~/Library/LaunchAgents/com.mentoria.discover.plist
 launchctl load ~/Library/LaunchAgents/com.mentoria.discover.plist
+launchctl list | grep mentoria        # должен появиться com.mentoria.discover
+launchctl start com.mentoria.discover # прогон руками, не дожидаясь 06:00
 tail -20 /tmp/mentoria-discover.log
 ```
+
+[`local-cron-discover.sh`](scripts/local-cron-discover.sh:1) сам проверяет, отвечает ли сервер
+на порту, и если нет — поднимает `next dev` (PATH у launchd пустой: node берётся из nvm,
+npm из homebrew, секрет — из `.env.local`, а не из окружения терминала). Лог подрезается
+до 2000 строк, чтобы полный JSON прогонов не рос вечно.
+
+Проверено на реальной установке: задание загружено (`com.mentoria.discover`), прогон по
+`launchctl start` прошёл целиком — discovery + дедлайны в одном вызове. Второй прогон дал
+`deadlines: { checked: 0, parked: 0, skipped: 5 }`: пять постов Дарына уже помечены как
+«страница прочитана, срока нет», поэтому модель по ним больше не вызывается.
+
+Замечание по проду: под аккаунтом `gafuradm` проекта на Vercel нет (`vercel project ls`),
+поэтому `ADMIN_TOKEN` и `CRON_SECRET` там пока некуда положить — до появления связанного
+проекта прод-крон не заработает, и расписание держится на локальном launchd.
 
 Ручной прогон того же скрипта: `./scripts/local-cron-discover.sh 3000`.
 
