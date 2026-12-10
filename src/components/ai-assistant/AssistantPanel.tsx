@@ -17,6 +17,7 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sources, setSources] = useState<{ id: string; title: string; link: string | null; type: string }[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -47,7 +48,8 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
       });
 
       const data = await res.json();
-      const aiResponse = data.response || 'Sorry, I had trouble responding.';
+      const aiResponse = data.response || data.message || 'Sorry, I had trouble responding.';
+      setSources(Array.isArray(data.sources) ? data.sources : []);
       setMessages(prev => [...prev, { role: 'assistant', content: aiResponse, timestamp: Date.now() }]);
     } catch (err) {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Network error. Please try again.', timestamp: Date.now() }]);
@@ -186,6 +188,27 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
                 <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ background: 'var(--accent)', animationDelay: '0.1s' }} />
                 <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ background: 'var(--accent)', animationDelay: '0.2s' }} />
               </div>
+            </div>
+          </div>
+        )}
+        {sources.length > 0 && !loading && (
+          <div className="pt-1">
+            <div className="text-[10px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--muted)' }}>
+              Из каталога
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {sources.slice(0, 4).map(source => (
+                <a
+                  key={source.id}
+                  href={source.link ?? `/opportunities`}
+                  target={source.link ? '_blank' : undefined}
+                  rel="noreferrer"
+                  className="px-2 py-1 rounded-full text-[11px] no-underline truncate max-w-full"
+                  style={{ background: 'var(--surface)', color: 'var(--fg-dim)' }}
+                >
+                  {source.title.length > 34 ? `${source.title.slice(0, 34)}…` : source.title}
+                </a>
+              ))}
             </div>
           </div>
         )}

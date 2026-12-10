@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd-расписание для локального обхода источников раз в сутки.
+
+  Установка:
+    cp scripts/com.mentoria.discover.plist ~/Library/LaunchAgents/
+    # заменить /ABSOLUTE/PATH/TO на реальный путь к папке opportunities-hub
+    launchctl unload ~/Library/LaunchAgents/com.mentoria.discover.plist 2>/dev/null
+    launchctl load  ~/Library/LaunchAgents/com.mentoria.discover.plist
+
+  Проверка:
+    launchctl list | grep mentoria
+    tail -20 /tmp/mentoria-discover.log
+
+  Снять:
+    launchctl unload ~/Library/LaunchAgents/com.mentoria.discover.plist
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.mentoria.discover</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>/ABSOLUTE/PATH/TO/opportunities-hub/scripts/local-cron-discover.sh</string>
+    <string>3000</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/ABSOLUTE/PATH/TO/opportunities-hub</string>
+
+  <!-- каждый день в 06:00 -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>6</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <!-- если мак спал — догнать при пробуждении -->
+  <key>RunAtLoad</key>
+  <false/>
+
+  <key>StandardOutPath</key>
+  <string>/tmp/mentoria-discover.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/mentoria-discover.log</string>
+</dict>
+</plist>

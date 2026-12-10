@@ -17,9 +17,18 @@ export function useOpportunities() {
   const [useMock, setUseMock] = useState(false);
 
   const fetchOpportunities = useCallback(async (filters?: any) => {
+    let published: Opportunity[] = [];
     try {
       setLoading(true);
       setError(null);
+
+      // Опубликованные AI-конвейером возможности живут в локальном каталоге
+      const publishedRes = await fetch('/api/catalog', { cache: 'no-store' }).catch(() => null);
+      if (publishedRes?.ok) {
+        published = ((await publishedRes.json()).opportunities ?? []) as Opportunity[];
+      }
+      const withPublished = (list: Opportunity[]) => [...published, ...list];
+
       let query = supabaseBrowser.from('opportunities').select('*');
       
       if (filters?.category) {
@@ -37,18 +46,18 @@ export function useOpportunities() {
       if (error) {
         if (isNotFound(error)) {
           setUseMock(true);
-          setOpportunities(MOCK_OPPORTUNITIES);
+          setOpportunities(withPublished(MOCK_OPPORTUNITIES));
         } else {
           throw error;
         }
       } else {
-        setOpportunities(data || []);
+        setOpportunities(withPublished(data || []));
         setUseMock(false);
       }
     } catch (err: any) {
       setError(err.message);
       setUseMock(true);
-      setOpportunities(MOCK_OPPORTUNITIES);
+      setOpportunities([...published, ...MOCK_OPPORTUNITIES]);
     } finally {
       setLoading(false);
     }

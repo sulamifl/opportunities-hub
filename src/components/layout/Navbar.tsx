@@ -10,6 +10,7 @@ const navLinks = [
   { href: '/opportunities', label: 'Opportunities' },
   { href: '/courses', label: 'Courses' },
   { href: '/roadmap', label: 'Roadmap' },
+  { href: '/discovery', label: 'AI Discovery' },
 ];
 
 export default function Navbar() {
