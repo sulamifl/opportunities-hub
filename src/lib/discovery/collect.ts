@@ -237,6 +237,41 @@ export interface CollectResult {
   errors: { sourceId: string; error: string }[];
 }
 
+/**
+ * Бюджет прогона делится между источниками по кругу, а не «первым N позициям».
+ *
+ * Почему: `items.slice(0, limit)` всегда срезал конец списка, поэтому источники,
+ * стоящие последними (поиск «олимпиад» и «конференции» Дaryn), не доходили до модели
+ * ни разу — при живых лентах они давали ноль записей. Круговой обход даёт каждому
+ * источнику равную долю бюджета и сохраняет порядок внутри источника (свежее выше).
+ */
+export function takeFairShare(items: RawItem[], limit: number): RawItem[] {
+  if (limit <= 0) return [];
+  if (items.length <= limit) return [...items];
+
+  const queues = new Map<string, RawItem[]>();
+  for (const item of items) {
+    const queue = queues.get(item.sourceId) ?? [];
+    queue.push(item);
+    queues.set(item.sourceId, queue);
+  }
+
+  const taken: RawItem[] = [];
+  let moved = true;
+  while (taken.length < limit && moved) {
+    moved = false;
+    for (const queue of queues.values()) {
+      const next = queue.shift();
+      if (!next) continue;
+      moved = true;
+      taken.push(next);
+      if (taken.length >= limit) break;
+    }
+  }
+
+  return taken;
+}
+
 export async function collectFromSources(sources: DiscoverySource[]): Promise<CollectResult> {
   const results = await Promise.allSettled(
     sources.map(async (source) => {

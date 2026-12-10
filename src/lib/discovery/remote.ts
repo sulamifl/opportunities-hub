@@ -13,6 +13,7 @@ import type {
   DraftOpportunity,
   DraftStats,
   DraftStatus,
+  PurgeResult,
   RecalibrateResult,
   SaveResult,
 } from './store';
@@ -126,6 +127,29 @@ function toCatalog(row: OpportunityRow): CatalogOpportunity {
     created_at: row.created_at,
     updated_at: row.updated_at ?? row.created_at,
   };
+}
+
+/** Чистка архива отказов: `status = 'rejected'` старше порога. Опубликованное не трогаем. */
+export async function remotePurgeRejected(
+  options: { olderThanDays?: number; now?: Date } = {}
+): Promise<PurgeResult> {
+  const days = Math.max(0, options.olderThanDays ?? 30);
+  const cutoff = new Date((options.now ?? new Date()).getTime() - days * 86400000).toISOString();
+
+  const { data, error } = await db()
+    .from('opportunities')
+    .delete()
+    .eq('status', 'rejected')
+    .lt('updated_at', cutoff)
+    .select('id');
+
+  if (error) throw new Error(`Supabase purgeRejected: ${error.message}`);
+
+  const { count } = await db()
+    .from('opportunities')
+    .select('id', { count: 'exact', head: true });
+
+  return { removed: data?.length ?? 0, kept: count ?? 0 };
 }
 
 /** Снимает с публикации просроченные записи: published → rejected (каталог читает published). */

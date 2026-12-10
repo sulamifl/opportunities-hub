@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
 
-  let body: { limit?: number } = {};
+  let body: { limit?: number; force?: boolean } = {};
   try {
     body = await request.json();
   } catch {
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const report = await refreshCatalogDeadlines({ limit: body.limit });
+    // Ручной запуск игнорирует паузу: админ нажал кнопку — значит, хочет перепроверить.
+    const report = await refreshCatalogDeadlines({ limit: body.limit, force: body.force ?? true });
     return NextResponse.json(report);
   } catch (error) {
     return NextResponse.json(

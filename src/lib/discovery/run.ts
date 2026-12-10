@@ -1,11 +1,13 @@
-import { collectFromSources, fetchDetailText } from './collect';
+import { collectFromSources, fetchDetailText, takeFairShare } from './collect';
 import { extractOpportunities, enrichFromPage, type PageFacts } from './extract';
 import { calibrateConfidence, isExpired } from './score';
 import {
   expirePublishedInCatalog,
   getKnownIds,
   idFromUrl,
+  markDeadlineChecked,
   readCatalog,
+  readDeadlineChecks,
   saveExtracted,
   updateCatalogFacts,
   withdrawPublished,
@@ -73,7 +75,8 @@ export async function runDiscovery(options: RunOptions = {}): Promise<RunReport>
     known.add(idFromUrl(item.url));
     return true;
   });
-  const limited = freshItems.slice(0, limit);
+  // Не slice: иначе источники в конце списка никогда не попадают в модель.
+  const limited = takeFairShare(freshItems, limit);
 
   const { results, errors: extractionErrors } = await extractOpportunities(
     limited,
@@ -193,6 +196,10 @@ export interface DeadlineRefreshReport {
   fromCalendar: number;
   /** Сколько найденных сроков уже прошли — такие в каталог не пишем, а снимаем с публикации */
   expired: number;
+  /** Сколько записей страница прочитана, а срока там нет — отправлены на паузу */
+  parked: number;
+  /** Сколько записей пропущено из-за паузы (их уже читали, даты нет) */
+  skipped: number;
   /** Сколько записей реально снято с публикации (уже известные просроченные + найденные сейчас) */
   withdrawn: number;
   errors: string[];
@@ -206,18 +213,29 @@ export interface DeadlineRefreshReport {
  * почти нет сроков, а без даты запись бесполезна. Дочитываем страницу,
  * просим модель вытащить срок и классы, пишем в каталог.
  */
+/** Сколько дней не перечитываем страницу, на которой срока не оказалось. */
+const DEADLINE_COOLDOWN_DAYS = 14;
+
 export async function refreshCatalogDeadlines(
-  options: { limit?: number } = {}
+  options: { limit?: number; force?: boolean; now?: Date } = {}
 ): Promise<DeadlineRefreshReport> {
   // Инвариант каталога: опубликованное с прошедшим сроком не показываем школьнику.
   const cleanup = await expirePublishedInCatalog();
 
   const catalog = await readCatalog();
-  const missing = catalog
-    .filter((row) => !row.deadline)
-    .slice(0, Math.max(1, Math.min(options.limit ?? 24, 60)));
+  const undated = catalog.filter((row) => !row.deadline);
+  const checks = options.force ? {} : await readDeadlineChecks();
+  const cutoff = (options.now ?? new Date()).getTime() - DEADLINE_COOLDOWN_DAYS * 86400000;
+  // Страницу уже читали и срока там нет — не жжём запрос к модели каждые 10 минут.
+  const fresh = undated.filter((row) => {
+    const stamp = new Date(checks[row.id] ?? '').getTime();
+    return Number.isNaN(stamp) || stamp < cutoff;
+  });
+  const skipped = undated.length - fresh.length;
+  const missing = fresh.slice(0, Math.max(1, Math.min(options.limit ?? 24, 60)));
 
   const errors: string[] = [];
+  const parked: string[] = [];
   const facts: CatalogFactUpdate[] = [];
   const samples: { title: string; deadline: string }[] = [];
   const expiredSamples: { title: string; deadline: string }[] = [];
@@ -261,7 +279,12 @@ export async function refreshCatalogDeadlines(
           language: 'ru',
           pageText: text,
         });
-        if (!got) return;
+        if (!got) {
+          // Страница прочитана, фактов нет: у Дарына срок живёт в PDF-регламенте,
+          // а не в тексте поста. Ставим запись на паузу, чтобы не читать её снова.
+          parked.push(row.id);
+          return;
+        }
         if (got.deadline) {
           found += 1;
           // Срок уже прошёл — публиковать в каталог нельзя, такую запись надо отзывать.
@@ -277,7 +300,10 @@ export async function refreshCatalogDeadlines(
         // и повторный проход бодро рапортует «записал 2», ничего не записав.
         const gradesChanged =
           (got.gradeMin ?? null) !== row.grade_min || (got.gradeMax ?? null) !== row.grade_max;
-        if (!got.deadline && !gradesChanged) return;
+        if (!got.deadline && !gradesChanged) {
+          parked.push(row.id);
+          return;
+        }
         facts.push({
           id: row.id,
           deadline: got.deadline,
@@ -293,6 +319,7 @@ export async function refreshCatalogDeadlines(
   const updated = await updateCatalogFacts(facts);
   // Найденные просроченные убираем сами — иначе они висят в каталоге и их цитирует RAG.
   const withdrawn = cleanup.withdrawn + (await withdrawPublished(expiredIds));
+  await markDeadlineChecked(parked, options.now);
 
   return {
     checked: missing.length,
@@ -300,6 +327,8 @@ export async function refreshCatalogDeadlines(
     updated: updated + fromCalendar,
     fromCalendar,
     expired,
+    parked: parked.length,
+    skipped,
     withdrawn,
     errors: errors.slice(0, 5),
     samples,

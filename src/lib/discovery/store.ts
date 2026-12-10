@@ -280,6 +280,66 @@ export async function expirePublishedInCatalog(now: Date = new Date()): Promise<
   return { withdrawn, titles: stale.map((draft) => draft.title.slice(0, 60)) };
 }
 
+export interface PurgeResult {
+  /** Сколько отклонённых удалено */
+  removed: number;
+  /** Сколько записей осталось в файле после чистки */
+  kept: number;
+}
+
+/**
+ * Чистка архива отказов. Отклонённая запись нужна недолго — чтобы админ мог посмотреть,
+ * что и почему отсеклось. Дальше она занимает место в `drafts.json`, всплывает в фильтре
+ * «Все» и заново читается каждым прогоном. Черновики и опубликованное не трогаем никогда.
+ */
+export async function purgeRejected(
+  options: { olderThanDays?: number; now?: Date } = {}
+): Promise<PurgeResult> {
+  if (remote.isSupabaseStore()) return remote.remotePurgeRejected(options);
+
+  const days = Math.max(0, options.olderThanDays ?? 30);
+  const cutoff = (options.now ?? new Date()).getTime() - days * 86400000;
+
+  const drafts = await readDrafts();
+  const kept = drafts.filter((draft) => {
+    if (draft.status !== 'rejected') return true;
+    const stamp = draft.reviewedAt ?? draft.foundAt;
+    const time = new Date(stamp).getTime();
+    // Без даты не удаляем: лучше мусор в архиве, чем потерянная запись.
+    if (Number.isNaN(time)) return true;
+    return time > cutoff;
+  });
+
+  if (kept.length === drafts.length) return { removed: 0, kept: kept.length };
+
+  await writeJson(DRAFTS_FILE, kept);
+  return { removed: drafts.length - kept.length, kept: kept.length };
+}
+
+const CHECKS_FILE = path.join(DATA_DIR, 'deadline-checks.json');
+
+/** Когда по записи последний раз дочитывали страницу ради срока: id → ISO-дата. */
+export async function readDeadlineChecks(): Promise<Record<string, string>> {
+  return readJson<Record<string, string>>(CHECKS_FILE, {});
+}
+
+/**
+ * Отмечает записи, у которых срока на странице нет. У Дарына дедлайна в тексте поста
+ * не бывает вообще (даты живут в регламенте), а второй проход каждый прогон заново
+ * качал те же страницы и спрашивал модель. Отметка даёт паузу перед повторной попыткой.
+ */
+export async function markDeadlineChecked(ids: string[], now: Date = new Date()): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    const checks = await readDeadlineChecks();
+    const stamp = now.toISOString();
+    for (const id of ids) checks[id] = stamp;
+    await writeJson(CHECKS_FILE, checks);
+  } catch {
+    // Файловая система только для чтения (Vercel без Supabase) — отметка не критична.
+  }
+}
+
 export interface CatalogFactUpdate {
   id: string;
   deadline?: string | null;

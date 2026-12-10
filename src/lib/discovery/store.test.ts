@@ -172,6 +172,69 @@ describe('batchReview', () => {
   });
 });
 
+describe('purgeRejected', () => {
+  const NOW = new Date('2026-12-09T00:00:00Z');
+
+  const rejected = (id: string, reviewedAt?: string, foundAt?: string) =>
+    draft({
+      id,
+      title: `Отклонённый ${id}`,
+      link: `https://example.org/${id}`,
+      status: 'rejected',
+      ...(reviewedAt ? { reviewedAt } : {}),
+      ...(foundAt ? { foundAt } : {}),
+    });
+
+  it('удаляет старые отказы, свежие и опубликованное не трогает', async () => {
+    await seed(
+      [catalogRow],
+      [
+        draft({ id: 'live', title: 'Опубликовано', status: 'approved', link: 'https://example.org/live' }),
+        draft({ id: 'queue', title: 'В очереди', link: 'https://example.org/queue' }),
+        rejected('old', '2026-10-01T00:00:00.000Z'),
+        rejected('fresh', '2026-12-05T00:00:00.000Z'),
+        // без reviewedAt считаем по foundAt — так ведут себя записи из старых прогонов
+        rejected('by-found', undefined, '2026-10-15T00:00:00.000Z'),
+        // мусорная дата: лучше оставить, чем удалить по ошибке
+        rejected('broken', undefined, 'не-дата'),
+      ]
+    );
+
+    const result = await store.purgeRejected({ olderThanDays: 30, now: NOW });
+    expect(result.removed).toBe(2);
+    expect(result.kept).toBe(4);
+
+    const ids = (await store.listDrafts()).map((item) => item.id).sort();
+    expect(ids).toEqual(['broken', 'fresh', 'live', 'queue']);
+  });
+
+  it('olderThanDays: 0 чистит весь архив отказов', async () => {
+    await seed(
+      [catalogRow],
+      [rejected('a', '2026-12-08T00:00:00.000Z'), rejected('b', '2026-12-09T00:00:01.000Z')]
+    );
+
+    const result = await store.purgeRejected({ olderThanDays: 0, now: NOW });
+    expect(result.removed).toBe(1);
+    expect((await store.listDrafts()).map((item) => item.id)).toEqual(['b']);
+  });
+
+  it('запоминает страницы, где срока нет', async () => {
+    await store.markDeadlineChecked(['abish', 'olympiad'], NOW);
+    const checks = await store.readDeadlineChecks();
+    expect(checks.abish).toBe('2026-12-09T00:00:00.000Z');
+    expect(checks.olympiad).toBe('2026-12-09T00:00:00.000Z');
+    await store.markDeadlineChecked([]);
+    expect(Object.keys(await store.readDeadlineChecks())).toHaveLength(2);
+  });
+
+  it('когда чистить нечего — ничего не перезаписывает', async () => {
+    await seed([catalogRow], [rejected('fresh', '2026-12-08T00:00:00.000Z')]);
+    const result = await store.purgeRejected({ olderThanDays: 30, now: NOW });
+    expect(result).toEqual({ removed: 0, kept: 1 });
+  });
+});
+
 describe('dedupeCatalog', () => {
   it('без дублей ничего не снимает и ничего не выдумывает', async () => {
     const result = await store.dedupeCatalog({ apply: false });

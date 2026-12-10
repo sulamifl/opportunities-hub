@@ -77,7 +77,7 @@ export default function DiscoveryPanel() {
   const [rejected, setRejected] = useState<{ title: string; reason: string; source: string }[]>([]);
   const [threshold, setThreshold] = useState(0.6);
   const [batchBusy, setBatchBusy] = useState<
-    'approve' | 'reject' | 'recalibrate' | 'deadlines' | 'dedupe' | null
+    'approve' | 'reject' | 'recalibrate' | 'deadlines' | 'dedupe' | 'purge' | null
   >(null);
   const [token, setToken] = useState('');
   const [tokenNeeded, setTokenNeeded] = useState(false);
@@ -262,6 +262,7 @@ export default function DiscoveryPanel() {
           (data.fromCalendar ? ` (из календаря MLH ${data.fromCalendar})` : '') +
           (data.expired ? ` · просроченных найдено ${data.expired}${expiredList}` : '') +
           (data.withdrawn ? ` · снято с публикации просроченных ${data.withdrawn}` : '') +
+          (data.parked ? ` · на странице срока нет, отложено ${data.parked}` : '') +
           samples +
           (data.errors?.length ? ` · ошибки страниц: ${data.errors.join('; ')}` : '')
       );
@@ -306,6 +307,36 @@ export default function DiscoveryPanel() {
       if (apply) await load(filter);
     } catch (error) {
       setReport(error instanceof Error ? error.message : 'Дедуп не удался');
+    } finally {
+      setBatchBusy(null);
+    }
+  };
+
+  /** Архив отказов нужен на неделю, а не навсегда: чистим всё старше 30 дней. */
+  const purgeRejected = async () => {
+    setBatchBusy('purge');
+    setReport(null);
+    try {
+      const response = await api('/api/discover/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ olderThanDays: 30 }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setReport(`Ошибка: ${data.error ?? response.statusText}`);
+        return;
+      }
+
+      setReport(
+        data.result.removed
+          ? `Удалено отклонённых старше 30 дней: ${data.result.removed}, осталось записей ${data.result.kept}`
+          : `Чистить нечего: все отклонённые свежее 30 дней (всего записей ${data.result.kept})`
+      );
+      await load(filter);
+    } catch (error) {
+      setReport(error instanceof Error ? error.message : 'Чистка не удалась');
     } finally {
       setBatchBusy(null);
     }
@@ -382,6 +413,20 @@ export default function DiscoveryPanel() {
                 <Copy className="w-4 h-4" />
               )}
               Дубли
+            </button>
+            <button
+              onClick={purgeRejected}
+              disabled={batchBusy !== null}
+              className="glass px-3 py-2 rounded-lg text-[13px] inline-flex items-center gap-2 disabled:opacity-50"
+              style={{ color: 'var(--fg-dim)' }}
+              title="Удалить отклонённые записи старше 30 дней: очередь не должна пухнуть мусором"
+            >
+              {batchBusy === 'purge' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <ListChecks className="w-4 h-4" />
+              )}
+              Чистить отказы
             </button>
           </div>
         </div>
