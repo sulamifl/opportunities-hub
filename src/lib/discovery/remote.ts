@@ -44,6 +44,8 @@ function hashUrl(url: string): string {
 let cached: SupabaseClient | null = null;
 
 export function isSupabaseStore(): boolean {
+  // Защита от попадания service_role ключа в браузер
+  if (typeof window !== 'undefined') return false;
   return (
     process.env.DISCOVERY_STORE === 'supabase' &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
@@ -52,6 +54,10 @@ export function isSupabaseStore(): boolean {
 }
 
 function db(): SupabaseClient {
+  // Защита от создания service_role клиента в браузере
+  if (typeof window !== 'undefined') {
+    throw new Error('Supabase service_role client must not be created in browser');
+  }
   if (!cached) {
     cached = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL as string,

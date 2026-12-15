@@ -19,10 +19,11 @@ interface Profile {
 export async function POST(request: Request) {
   try {
     if (!hasAI()) {
-      return NextResponse.json(
-        { error: 'AI is not configured: set QWEN_API_KEY or OPENAI_API_KEY' },
-        { status: 500 }
-      );
+      return NextResponse.json({
+        response: 'ИИ-ассистент пока не настроен. Добавьте QWEN_API_KEY или OPENAI_API_KEY в переменные окружения, чтобы общаться с Джарвисом.',
+        message: 'ИИ-ассистент пока не настроен. Добавьте QWEN_API_KEY или OPENAI_API_KEY в переменные окружения.',
+        sources: [],
+      }, { status: 200 });
     }
 
     const { messages, profile } = (await request.json()) as {
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     });
     const context = formatContext(retrieved);
 
-    const systemPrompt = `Ты — Джарвис, AI-наставник платформы Mentoria Hub (образовательные возможности и асинхронные курсы для школьников Казахстана и СНГ).
+    const systemPrompt = `Ты — Джарвис, AI-наставник платформы Opp Hub (образовательные возможности и асинхронные курсы для школьников Казахстана и СНГ).
 
 Профиль ученика:
 ${profile ? `- Класс: ${profile.grade ?? 'не указан'}
@@ -61,6 +62,13 @@ ${context}
 4. Отвечай коротко и по делу, на языке ученика (русский/английский).`;
 
     const client = aiClient();
+    if (!client) {
+      return NextResponse.json({
+        response: 'ИИ-ассистент временно недоступен.',
+        message: 'ИИ-ассистент временно недоступен.',
+        sources: [],
+      }, { status: 503 });
+    }
     const completion = await client.chat.completions.create({
       model: QWEN_MODEL,
       messages: [

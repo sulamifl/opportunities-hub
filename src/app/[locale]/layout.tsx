@@ -11,9 +11,9 @@ import ToastContainer from '@/components/layout/Toast';
 import '@/app/globals.css';
 
 export const metadata: Metadata = {
-  title: 'Mentoria Hub — Educational Opportunities & Async Learning',
+  title: 'Opp Hub — Educational Opportunities & Async Learning',
   description: 'Find competitions, scholarships, internships, and self-paced courses tailored for students in Kazakhstan & CIS.',
-  keywords: ['education', 'scholarships', 'competitions', 'courses', 'mentoria', 'kazakhstan'],
+  keywords: ['education', 'scholarships', 'competitions', 'courses', 'opp-hub', 'kazakhstan'],
 };
 
 export const viewport: Viewport = {
@@ -22,16 +22,6 @@ export const viewport: Viewport = {
   maximumScale: 5,
   themeColor: '#0a0a0f',
 };
-
-const themeInitScript = `
-  (function() {
-    try {
-      const saved = localStorage.getItem('theme');
-      const theme = saved === 'light' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', theme);
-    } catch (e) {}
-  })();
-`;
 
 export default async function LocaleLayout({
   children,
@@ -47,27 +37,18 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400;1,700&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-        <link rel="icon" href="/images/logo-icon.svg" />
-      </head>
-      <body suppressHydrationWarning>
-        <ThemeProvider>
-          <NextIntlClientProvider messages={messages}>
-            <Navbar />
-            <main className="min-h-screen">
-              {children}
-            </main>
-            <Footer />
-            <VoiceAssistant />
-            <ToastContainer toasts={[]} />
-          </NextIntlClientProvider>
-        </ThemeProvider>
-      </body>
-    </html>
+    <>
+      <ThemeProvider>
+        <NextIntlClientProvider messages={messages}>
+          <Navbar />
+          <main className="min-h-screen">
+            {children}
+          </main>
+          <Footer />
+          <VoiceAssistant />
+          <ToastContainer toasts={[]} />
+        </NextIntlClientProvider>
+      </ThemeProvider>
+    </>
   );
 }

@@ -52,6 +52,7 @@ export async function embedTexts(texts: string[]): Promise<number[][] | null> {
 
   if (missing.length > 0) {
     const client = aiClient();
+    if (!client) return null;
     const unique = Array.from(new Set(missing));
 
     for (let i = 0; i < unique.length; i += 10) {

@@ -36,5 +36,5 @@ export const LANGUAGES = [
 
 export const DEFAULT_LANGUAGE = 'ru';
 
-export const APP_NAME = 'Mentoria Hub';
+export const APP_NAME = 'Opp Hub';
 export const APP_TAGLINE = 'Your Gateway to Educational Excellence';

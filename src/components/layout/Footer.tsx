@@ -59,7 +59,7 @@ export default function Footer() {
         {/* Bottom */}
         <div className="mt-10 pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4" style={{ borderColor: 'var(--border)' }}>
           <p className="text-[13px]" style={{ color: 'var(--muted)' }}>
-            © 2026 Mentoria Hub. Built for students in Kazakhstan & CIS.
+            © 2026 Opp Hub. Built for students in Kazakhstan & CIS.
           </p>
           <div className="flex items-center gap-4">
             {['🇰🇿', '🇷🇺', '🇬🇧'].map(flag => (

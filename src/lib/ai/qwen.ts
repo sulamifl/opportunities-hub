@@ -22,10 +22,10 @@ export function hasAI(): boolean {
   return aiConfig() !== null;
 }
 
-export function aiClient(): OpenAI {
+export function aiClient(): OpenAI | null {
   const cfg = aiConfig();
   if (!cfg) {
-    throw new Error('AI is not configured: set QWEN_API_KEY or OPENAI_API_KEY');
+    return null;
   }
   return new OpenAI({
     apiKey: cfg.apiKey,

@@ -8,8 +8,71 @@ export interface Profile {
   country?: string;
   language: string;
   is_admin: boolean;
+  citizenship?: string;
+  languages?: string[];
+  country_of_residence?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface ApplicationTrackerEntry {
+  id: string;
+  user_id: string;
+  opportunity_id: string;
+  status: 'interested' | 'planning' | 'applied' | 'accepted' | 'rejected';
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OpportunitySourceRecord {
+  id: string;
+  source_key: string;
+  name: string;
+  url: string;
+  kind: 'rss' | 'html' | 'wp' | 'telegram' | 'api';
+  language: 'en' | 'ru' | 'kz';
+  category_hint?: string;
+  max_items: number;
+  min_link_text?: number;
+  enabled: boolean;
+  last_run_at?: string;
+  last_status?: 'ok' | 'error' | 'empty';
+  last_error?: string;
+  items_found?: number;
+  items_published?: number;
+  note?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  opportunity_id?: string;
+  type: 'deadline_reminder' | 'status_change' | 'new_match';
+  title: string;
+  body?: string;
+  link?: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface DiscoveryRunRecord {
+  id: string;
+  started_at: string;
+  finished_at?: string;
+  trigger: 'manual' | 'cron';
+  sources_used: string[];
+  collected: number;
+  classified: number;
+  rejected: number;
+  added: number;
+  skipped: number;
+  expired: number;
+  offTarget: number;
+  errors?: string;
+  report?: Record<string, unknown>;
 }
 
 export interface Category {

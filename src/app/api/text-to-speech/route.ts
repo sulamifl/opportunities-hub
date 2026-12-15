@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+function getOpenAI(): OpenAI | null {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || key === 'your-openai-key') return null;
+  return new OpenAI({ apiKey: key });
+}
 
 export async function POST(request: Request) {
   try {
-    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your-openai-key') {
-      return NextResponse.json({ error: 'OpenAI API key is not configured' }, { status: 500 });
+    const openai = getOpenAI();
+    if (!openai) {
+      return NextResponse.json({ error: 'OpenAI API key is not configured' }, { status: 503 });
     }
 
     const { text } = await request.json();

@@ -4,17 +4,13 @@ import { NextResponse } from 'next/server';
 /**
  * Доступ к `/api/discover*`.
  *
- * Зачем: пайплайн умеет запускать LLM-обход (это деньги), публиковать и отклонять записи,
- * снимать их с публикации. Пока эндпоинты были открыты, любой, кто знал URL, мог нажать
- * «запустить обход» или опубликовать мусор — `CRON_SECRET` защищал только `/api/cron/discover`.
+ * В dev-режиме пускаем без токена. В production — если не задан ADMIN_TOKEN,
+ * отдаём 503 вместо дыры в безопасности.
  *
- * Токен берётся из `ADMIN_TOKEN` и принимается в трёх видах:
+ * Токен (если задан) принимается в трёх видах:
  *   Authorization: Bearer <ADMIN_TOKEN>
  *   X-Admin-Token: <ADMIN_TOKEN>
  *   ?token=<ADMIN_TOKEN>          (для curl и launchd-скрипта)
- *
- * Если `ADMIN_TOKEN` не задан: локально (не production) пускаем — панель под рукой;
- * в production отвечаем 503. Отказ лучше дыры: иначе публикация открыта всем.
  */
 const TOKEN_ENV = 'ADMIN_TOKEN';
 
@@ -47,6 +43,7 @@ export type AdminCheck = { ok: true } | { ok: false; response: NextResponse };
 export function checkAdmin(request: Request, env: NodeJS.ProcessEnv = process.env): AdminCheck {
   const expected = (env[TOKEN_ENV] ?? '').trim();
 
+  // В dev без токена пускаем; в prod — требуем токен или 503
   if (!expected) {
     if (env.NODE_ENV === 'production') {
       return {
@@ -72,11 +69,24 @@ export function checkAdmin(request: Request, env: NodeJS.ProcessEnv = process.en
   };
 }
 
-/**
- * Для роутов: `const denied = requireAdmin(request); if (denied) return denied;`
- * Возвращает готовый ответ об отказе или `null`, если доступ разрешён.
- */
+/** Для роутов: `const denied = requireAdmin(request); if (denied) return denied;` */
 export function requireAdmin(request: Request): NextResponse | null {
   const check = checkAdmin(request);
   return check.ok ? null : check.response;
+}
+
+/** Проверка CRON_SECRET для /api/cron/discover — в dev не требуем. */
+export function requireCron(request: Request): NextResponse | null {
+  const expected = (process.env.CRON_SECRET ?? '').trim();
+  if (!expected) {
+    if (process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ error: 'CRON_SECRET not set' }, { status: 503 });
+    }
+    return null;
+  }
+  const provided = request.headers.get('authorization')?.slice(7).trim() ??
+                   request.headers.get('x-cron-secret') ??
+                   new URL(request.url).searchParams.get('secret');
+  if (provided && sameToken(provided, expected)) return null;
+  return NextResponse.json({ error: 'Invalid cron secret' }, { status: 401 });
 }

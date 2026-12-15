@@ -1,4 +1,4 @@
-import { aiClient, parseJsonLoose, QWEN_EXTRACT_MODEL } from '@/lib/ai/qwen';
+import { aiClient, hasAI, parseJsonLoose, QWEN_EXTRACT_MODEL } from '@/lib/ai/qwen';
 import type { RawItem } from './collect';
 
 export const CATEGORIES = [
@@ -56,7 +56,7 @@ interface ModelItem {
   confidence?: number;
 }
 
-const SYSTEM_PROMPT = `Ты — аналитик образовательных возможностей для платформы Mentoria Hub (Казахстан, школьники 8–11 классов и студенты).
+const SYSTEM_PROMPT = `Ты — аналитик образовательных возможностей для платформы Opp Hub (Казахстан, школьники 8–11 классов и студенты).
 
 Тебе дают список записей из внешних источников. Для КАЖДОЙ записи реши, является ли она конкретной образовательной возможностью, на которую можно подать заявку: олимпиада, конкурс, хакатон, стипендия, грант, стажировка, летняя школа, обмен, волонтёрская программа, бесплатный курс с набором.
 
@@ -129,6 +129,103 @@ function normalizeDeadline(value: string | null | undefined): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
+const OPPORTUNITY_KEYWORDS = [/олимпиад/i,/olimpiad/i,/конкурс/i,/contest/i,/хакатон/i,/hackathon/i,/стипенди/i,/scholarship/i,/грант/i,/grant/i,/стажировк/i,/internship/i,/летн(яя|ей) школ/i,/summer school/i,/обмен/i,/exchange/i,/волонт/i,/volunteer/i,/курс/i,/course/i,/вебинар/i,/webinar/i,/марафон/i,/marathon/i,/форум/i,/forum/i,/конференц/i,/conference/i];
+const NON_OPPORTUNITY_KEYWORDS = [/топ[- ]?\d/i,/top[- ]?\d/i,/how\s+to/i,/руководств/i,/guide/i,/совет/i,/советы/i,/tip/i,/новость/i,/news/i,/стать/i,/article/i,/реклам/i,/advert/i,/vakans|vakanc|ваканс/i];
+
+function extractGradesFromText(text: string): { gradeMin: number | null; gradeMax: number | null } {
+  const range = text.match(/(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*класс/i) || text.match(/классы?\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})/i) || text.match(/grade[s]?\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})/i);
+  if (range) return { gradeMin: parseInt(range[1], 10), gradeMax: parseInt(range[2], 10) };
+  const single = text.match(/(\d{1,2})-й\s*класс/i) || text.match(/grade\s*(\d{1,2})/i);
+  if (single) { const g = parseInt(single[1], 10); return { gradeMin: g, gradeMax: g }; }
+  if (/школьник|school student|учащ/i.test(text)) return { gradeMin: 8, gradeMax: 11 };
+  return { gradeMin: null, gradeMax: null };
+}
+
+function extractDeadlineFromText(text: string): string | null {
+  const iso = text.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (iso) { const d = new Date(`${iso[1]}-${String(iso[2]).padStart(2,'0')}-${String(iso[3]).padStart(2,'0')}T23:59:59Z`); if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10); }
+  const ruMonth = text.match(/до\s+(\d{1,2})\s+(янв|фев|мар|апр|май|июн|июл|авг|сен|окт|ноя|дек)[а-я]*\s*(\d{4})?/i);
+  if (ruMonth) { const months: Record<string, number> = { янв:1, фев:2, мар:3, апр:4, май:5, июн:6, июл:7, авг:8, сен:9, окт:10, ноя:11, дек:12 }; const day = parseInt(ruMonth[1], 10); const month = months[ruMonth[2].toLowerCase()]; const year = ruMonth[3] ? parseInt(ruMonth[3], 10) : new Date().getFullYear(); const d = new Date(year, month - 1, day, 23, 59, 59); if (!Number.isNaN(d.getTime()) && d.getTime() >= new Date().getTime() - 86400000) return d.toISOString().slice(0, 10); }
+  const dl = text.match(/дедлайн[:]\s*(\d{1,2})[\/\.](\d{1,2})[\/\.](\d{4})/i) || text.match(/deadline[:]\s*(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/i);
+  if (dl) { if (dl[1].length === 4) { const d = new Date(`${dl[1]}-${String(dl[2]).padStart(2,'0')}-${String(dl[3]).padStart(2,'0')}T23:59:59Z`); if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10); } else { const d = new Date(`${dl[3]}-${String(dl[2]).padStart(2,'0')}-${String(dl[1]).padStart(2,'0')}T23:59:59Z`); if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10); } }
+  return null;
+}
+
+function categorizeByText(text: string): OpportunityCategory {
+  const t = text.toLowerCase();
+  const kws: Record<string, RegExp[]> = {
+    Programming: [/программ/i,/код/i,/code/i,/разработ/i,/девелоп/i,/it\b/i],
+    Science: [/наук/i,/science/i,/исследов/i,/research/i,/лаб/i],
+    Business: [/бизне/i,/business/i,/предпринима/i,/эконом/i,/стартап/i],
+    Academic: [/академич/i,/academic/i,/научн/i,/учеб/i],
+    'Social Impact': [/волонт/i,/social/i,/социал/i,/благотвор/i,/помощ/i],
+    STEM: [/stem|стэм/i,/математ/i,/math/i,/физик/i,/хими/i,/биолог/i],
+    Languages: [/язык/i,/language/i,/англий/i,/english/i,/китайск/i],
+    Arts: [/арт/i,/art/i,/творчеств/i,/изобр/i,/музык/i],
+    Sports: [/спорт/i,/sport/i,/физкультур/i], Other: [],
+  };
+  for (const cat of CATEGORIES) if (kws[cat]?.some((re) => re.test(t))) return cat;
+  return 'Other';
+}
+
+function formatByText(text: string): OpportunityFormat {
+  const t = text.toLowerCase();
+  if (/гибрид|hybrid|смешан/i.test(t)) return 'hybrid';
+  if (/онлайн|online|дистанц|remote|веб/i.test(t)) return 'online';
+  return 'offline';
+}
+
+function languageByText(text: string, fallback: string): 'ru' | 'en' | 'kz' {
+  const t = text.toLowerCase();
+  if (/[қғңөұүһі]/i.test(t)) return 'kz';
+  if (/[а-яё]/i.test(t)) return 'ru';
+  return (fallback === 'ru' || fallback === 'kz') ? fallback : 'en';
+}
+
+function looksLikeOpportunity(title: string, summary: string): boolean {
+  const blob = (title + ' ' + summary).toLowerCase();
+  if (NON_OPPORTUNITY_KEYWORDS.some((re) => re.test(blob))) return false;
+  return OPPORTUNITY_KEYWORDS.some((re) => re.test(blob));
+}
+
+function deterministicExtract(item: RawItem): ExtractionResult {
+  const title = item.title.trim().slice(0, 200);
+  const summary = (item.summary ?? '').trim();
+  const blob = title + ' ' + summary;
+  if (!looksLikeOpportunity(title, summary)) {
+    return { isOpportunity: false, reason: 'no opportunity keywords (deterministic fallback)' };
+  }
+  const grades = extractGradesFromText(blob);
+  const deadline = extractDeadlineFromText(blob) ?? null;
+  const category = categorizeByText(blob);
+  const format = formatByText(blob);
+  const language = languageByText(blob, item.sourceLanguage);
+  let confidence = 0.45;
+  if (deadline) confidence += 0.2;
+  if (grades.gradeMin !== null) confidence += 0.15;
+  if (summary.length >= 120) confidence += 0.1;
+  confidence = Math.min(1, Math.max(0, confidence));
+  return {
+    isOpportunity: true, title,
+    description: summary.slice(0, 1200) || `Возможность: ${title}. Источник: ${item.sourceName}.`,
+    category, format, gradeMin: grades.gradeMin, gradeMax: grades.gradeMax,
+    deadline, requirements: [], benefits: [], language, confidence,
+  };
+}
+
+function deterministicEnrichFromPage(pageText: string): { deadline: string | null; gradeMin: number | null; gradeMax: number | null; evidence: string } {
+  const text = pageText.trim();
+  const deadline = extractDeadlineFromText(text);
+  const grades = extractGradesFromText(text);
+  let evidence = '';
+  if (deadline) { const m = text.match(/\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}/); if (m) evidence = m[0].slice(0, 120); }
+  if (grades.gradeMin !== null || grades.gradeMax !== null) {
+    const m = text.match(/\d{1,2}\s*[-–—]\s*\d{1,2}\s*класс/i);
+    if (m) evidence += (evidence ? ' | ' : '') + m[0].slice(0, 120);
+  }
+  return { deadline, gradeMin: grades.gradeMin, gradeMax: grades.gradeMax, evidence };
+}
+
 function buildUserPrompt(batch: RawItem[]): string {
   return batch
     .map((item, index) => {
@@ -145,7 +242,13 @@ function buildUserPrompt(batch: RawItem[]): string {
 }
 
 async function extractBatch(batch: RawItem[]): Promise<ExtractionResult[]> {
+  if (!hasAI()) {
+    return batch.map(deterministicExtract);
+  }
   const client = aiClient();
+  if (!client) {
+    return batch.map(deterministicExtract);
+  }
 
   const completion = await client.chat.completions.create({
     model: QWEN_EXTRACT_MODEL,
@@ -247,7 +350,13 @@ export async function enrichFromPage(params: {
   const text = params.pageText.trim();
   if (text.length < 120) return null;
 
+  if (!hasAI()) {
+    return deterministicEnrichFromPage(text);
+  }
   const client = aiClient();
+  if (!client) {
+    return deterministicEnrichFromPage(text);
+  }
   const completion = await client.chat.completions.create({
     model: QWEN_EXTRACT_MODEL,
     messages: [

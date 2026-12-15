@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ===========================================================
-   DESIGN TOKENS — Mentoria Hub (from Open Design screenshots)
+   DESIGN TOKENS — Opp Hub (from Open Design screenshots)
    =========================================================== */
 :root {
   --bg: #0a0a0f;

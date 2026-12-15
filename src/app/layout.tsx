@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Mentoria Hub",
+  title: "Opp Hub",
 };
 
 export const viewport: Viewport = {

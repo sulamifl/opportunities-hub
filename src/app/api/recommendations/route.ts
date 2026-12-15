@@ -1,15 +1,25 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+function getOpenAI(): OpenAI | null {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || key === 'your-openai-key') return null;
+  return new OpenAI({ apiKey: key });
+}
 
 export async function POST(request: Request) {
   try {
     const { profile, courses, opportunities } = await request.json();
 
-    const prompt = `You are an AI education advisor for Mentoria Hub. Based on the student profile, recommend the most relevant courses and opportunities.
+    const openai = getOpenAI();
+    if (!openai) {
+      return NextResponse.json(
+        { error: 'OpenAI API key is not configured', recommendations: [] },
+        { status: 503 }
+      );
+    }
+
+    const prompt = `You are an AI education advisor for Opp Hub. Based on the student profile, recommend the most relevant courses and opportunities.
 
 Student Profile:
 - Grade: ${profile.grade || 'Not specified'}

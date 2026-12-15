@@ -37,12 +37,8 @@ export async function POST(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
 
-  if (!hasAI()) {
-    return NextResponse.json(
-      { error: 'AI is not configured: set QWEN_API_KEY or OPENAI_API_KEY' },
-      { status: 500 }
-    );
-  }
+  // При отсутствии QWEN_API_KEY/OPENAI_API_KEY используется детерминированное
+  // правило-based извлечение (см. src/lib/discovery/extract.ts).
 
   let body: { sourceIds?: string[]; limit?: number; maxDetailFetch?: number } = {};
   try {

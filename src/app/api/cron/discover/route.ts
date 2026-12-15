@@ -22,12 +22,8 @@ async function handle(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!hasAI()) {
-    return NextResponse.json(
-      { error: 'AI is not configured: set QWEN_API_KEY or OPENAI_API_KEY' },
-      { status: 500 }
-    );
-  }
+  // При отсутствии QWEN_API_KEY/OPENAI_API_KEY используется детерминированное
+  // правило-based извлечение (см. src/lib/discovery/extract.ts).
 
   try {
     // Ежедневно снимаем с публикации то, у чего срок уже прошёл: каталог не должен
