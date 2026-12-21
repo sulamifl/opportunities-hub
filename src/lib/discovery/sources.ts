@@ -1,5 +1,17 @@
-export type SourceKind = 'rss' | 'html' | 'wp';
+export type SourceKind = 'rss' | 'html' | 'wp' | 'telegram' | 'api';
 export type SourceLanguage = 'en' | 'ru' | 'kz';
+
+/** Настройки для `kind: 'api'` — какие поля JSON-ответа брать как элементы ленты. */
+export interface ApiConfig {
+  /** Готовый адаптер под конкретный API (например, devpost). */
+  adapter?: 'devpost' | 'generic';
+  /** Путь к массиву элементов (точечная нотация: "data.items"). */
+  listPath?: string;
+  titlePath?: string;
+  urlPath?: string;
+  summaryPath?: string;
+  datePath?: string;
+}
 
 export interface DiscoverySource {
   id: string;
@@ -13,8 +25,26 @@ export interface DiscoverySource {
   minLinkText?: number;
   enabled: boolean;
   note?: string;
+  categoryHint?: string;
+  apiConfig?: ApiConfig;
+  /** Встроенный источник из кода (нельзя удалить, можно отключить) */
+  builtin?: boolean;
 }
 
+/**
+ * Встроенные источники. Пользовательские источники (добавленные админом)
+ * хранятся в хранилище (файл/Supabase) и подмешиваются в `getAllSources()`.
+ *
+ * Проверенные вживую ленты:
+ *  - Devpost API — открытые хакатоны с точными датами приёма работ;
+ *  - «Дарын» (WP REST) — олимпиады и конкурсы школьников РК (RU/KZ);
+ *  - Yessenov Foundation — стипендии и программы Казахстана;
+ *  - Scholars4Dev, ScholarshipRoar, OpportunitiesCircle, Opportunities for Africans,
+ *    Opportunities Corners — международные стипендии, летние школы, гранты;
+ *  - MLH Events — хакатоны (HTML).
+ * Telegram-коннектор поддерживает публичные каналы вида https://t.me/<channel>,
+ * но встроенных каналов нет: доступность t.me зависит от сети, канал добавляет админ.
+ */
 export const DISCOVERY_SOURCES: DiscoverySource[] = [
   {
     id: 'opportunities-corners',
@@ -22,8 +52,9 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://opportunitiescorners.com/feed/',
     kind: 'rss',
     language: 'en',
-    maxItems: 12,
+    maxItems: 10,
     enabled: true,
+    categoryHint: 'scholarship',
     note: 'Стипендии, стажировки, конференции, обмены — глобально',
   },
   {
@@ -32,9 +63,22 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://www.opportunitiesforafricans.com/feed/',
     kind: 'rss',
     language: 'en',
+    maxItems: 8,
+    enabled: true,
+    categoryHint: 'scholarship',
+    note: 'Гранты, конкурсы, летние школы — много открытых worldwide программ',
+  },
+  {
+    id: 'devpost-hackathons',
+    name: 'Devpost — открытые хакатоны',
+    url: 'https://devpost.com/api/hackathons?status[]=open&page=1',
+    kind: 'api',
+    language: 'en',
     maxItems: 12,
     enabled: true,
-    note: 'Гранты, конкурсы, летние школы — много открытых worldwide программ',
+    categoryHint: 'hackathon',
+    apiConfig: { adapter: 'devpost' },
+    note: 'Открытые хакатоны (Devpost API): сроки приёма работ, призы, организатор',
   },
   {
     id: 'mlh-events',
@@ -42,11 +86,11 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://mlh.io/events',
     kind: 'html',
     language: 'en',
-    // Было 20: одна эта лента давала 15 из 18 записей каталога, остальным источникам не оставалось места в бюджете прогона
-    maxItems: 12,
+    maxItems: 10,
     minLinkText: 18,
     enabled: true,
-    note: 'Хакатоны для школьников и студентов (США/Канада)',
+    categoryHint: 'hackathon',
+    note: 'Хакатоны для школьников и студентов (США/Канада/онлайн)',
   },
   {
     id: 'yessenov-foundation',
@@ -54,9 +98,10 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://yessenovfoundation.org/wp-json/wp/v2/posts?per_page=10&_fields=title,link,date,excerpt,content',
     kind: 'wp',
     language: 'ru',
-    maxItems: 10,
+    maxItems: 8,
     enabled: true,
-    note: 'Казахстанские стипендии, стажировки, гранты (WP REST, ~4 КБ вместо 190 КБ RSS)',
+    categoryHint: 'scholarship',
+    note: 'Казахстанские стипендии, стажировки, гранты (WP REST)',
   },
   {
     id: 'daryn-kz-ru',
@@ -64,9 +109,10 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://daryn.kz/wp-json/wp/v2/posts?categories=5&per_page=20&_fields=title,link,date,excerpt,content',
     kind: 'wp',
     language: 'ru',
-    maxItems: 20,
+    maxItems: 14,
     enabled: true,
-    note: 'РНПЦ «Дарын» Минпросвещения РК: олимпиады и конкурсы для школьников (WP REST, ~10 КБ вместо 30 МБ RSS)',
+    categoryHint: 'olympiad',
+    note: 'РНПЦ «Дарын» Минпросвещения РК: олимпиады и конкурсы для школьников',
   },
   {
     id: 'daryn-kz-kz',
@@ -74,8 +120,9 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://daryn.kz/wp-json/wp/v2/posts?categories=184&per_page=20&_fields=title,link,date,excerpt,content',
     kind: 'wp',
     language: 'kz',
-    maxItems: 20,
+    maxItems: 12,
     enabled: true,
+    categoryHint: 'olympiad',
     note: 'Казахоязычная лента «Дарын» для школьников',
   },
   {
@@ -84,11 +131,10 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     url: 'https://daryn.kz/wp-json/wp/v2/posts?search=%D0%BE%D0%BB%D0%B8%D0%BC%D0%BF%D0%B8%D0%B0%D0%B4&per_page=20&_fields=title,link,date,excerpt,content',
     kind: 'wp',
     language: 'ru',
-    // Замер: из 20 постов поиска модель приняла 2 — «Дарын» в основном публикует семинары
-    // для учителей, поэтому лента быстро упирается в отказы. Бюджет держим маленьким.
     maxItems: 8,
     enabled: true,
-    note: 'Ленты по категориям не покрывают информационные письма об олимпиадах — их находит поиск по WP REST',
+    categoryHint: 'olympiad',
+    note: 'Информационные письма об олимпиадах, которых нет в лентах категорий',
   },
   {
     id: 'daryn-kz-contests',
@@ -98,6 +144,7 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     language: 'ru',
     maxItems: 8,
     enabled: true,
+    categoryHint: 'contest',
     note: 'Республиканские конкурсы и фестивали для школьников',
   },
   {
@@ -108,10 +155,63 @@ export const DISCOVERY_SOURCES: DiscoverySource[] = [
     language: 'ru',
     maxItems: 6,
     enabled: true,
-    note: 'Научные конференции школьников (категория 9 живая, в отличие от «Правил и Положений» с 2021 года)',
+    categoryHint: 'program',
+    note: 'Научные конференции школьников',
+  },
+  {
+    id: 'scholars4dev',
+    name: 'Scholars4Dev',
+    url: 'https://www.scholars4dev.com/feed/',
+    kind: 'rss',
+    language: 'en',
+    maxItems: 8,
+    enabled: true,
+    categoryHint: 'scholarship',
+    note: 'Международные стипендии и гранты для студентов и школьников',
+  },
+  {
+    id: 'scholarshiproar',
+    name: 'ScholarshipRoar',
+    url: 'https://scholarshiproar.com/feed/',
+    kind: 'rss',
+    language: 'en',
+    maxItems: 8,
+    enabled: true,
+    categoryHint: 'scholarship',
+    note: 'Стипендии, летние школы и конкурсы',
+  },
+  {
+    id: 'opportunitiescircle',
+    name: 'Opportunities Circle',
+    url: 'https://www.opportunitiescircle.com/feed/',
+    kind: 'rss',
+    language: 'en',
+    maxItems: 8,
+    enabled: true,
+    categoryHint: 'program',
+    note: 'Конференции, стажировки, обмены и программы',
+  },
+  {
+    id: 'fundsforngos',
+    name: 'FundsforNGOs',
+    url: 'https://www2.fundsforngos.org/feed/',
+    kind: 'rss',
+    language: 'en',
+    maxItems: 5,
+    enabled: false,
+    categoryHint: 'grant',
+    note: 'Гранты (часто для НКО — включайте, если нужны гранты для организаций)',
   },
 ];
 
 export function getSource(id: string): DiscoverySource | undefined {
   return DISCOVERY_SOURCES.find((s) => s.id === id);
 }
+
+/** Приводит запись из БД/файла к DiscoverySource (без потери полей). */
+export function withBuiltinFlag(source: DiscoverySource, builtin = DISCOVERY_SOURCES.some((s) => s.id === source.id)): DiscoverySource {
+  return { ...source, builtin };
+}
+
+export const OPPORTUNITY_TYPES = ['olympiad', 'hackathon', 'scholarship', 'program', 'course', 'contest', 'other'] as const;
+export type OpportunityType = (typeof OPPORTUNITY_TYPES)[number];

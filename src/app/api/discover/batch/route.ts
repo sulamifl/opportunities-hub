@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/discovery/auth';
+import { requireDiscoveryAdmin } from '@/lib/user/server';
 import { batchReview, draftStats } from '@/lib/discovery/store';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
  * Без ids работает по порогу уверенности среди черновиков.
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
+  const denied = await requireDiscoveryAdmin(request);
   if (denied) return denied;
 
   let body: { action?: string; threshold?: number; ids?: string[] } = {};

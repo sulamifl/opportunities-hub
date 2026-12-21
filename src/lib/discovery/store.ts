@@ -6,6 +6,7 @@ import type { ExtractedOpportunity } from './extract';
 import * as remote from './remote';
 import { calibrateConfidence, isExpired } from './score';
 import { findDuplicateGroups, type DuplicateGroup } from './dedupe';
+import type { CostType, OpportunityType } from './extract';
 
 export type DraftStatus = 'draft' | 'approved' | 'rejected';
 
@@ -28,6 +29,27 @@ export interface DraftOpportunity {
   status: DraftStatus;
   foundAt: string;
   reviewedAt?: string;
+  // Расширенные поля (опциональны для совместимости со старыми drafts.json)
+  opportunityType?: OpportunityType;
+  organizer?: string | null;
+  country?: string | null;
+  costType?: CostType;
+  ageMin?: number | null;
+  ageMax?: number | null;
+  citizenship?: string[];
+  international?: boolean;
+  documents?: string[];
+  tags?: string[];
+  rawExcerpt?: string;
+  validationIssues?: string[];
+  translationStatus?: 'none' | 'done' | 'failed';
+  titleEn?: string | null;
+  titleRu?: string | null;
+  titleKz?: string | null;
+  descriptionEn?: string | null;
+  descriptionRu?: string | null;
+  descriptionKz?: string | null;
+  lastCheckedAt?: string;
 }
 
 /** Запись в формате таблицы `opportunities` — то, что читает каталог на фронте */
@@ -48,15 +70,56 @@ export interface CatalogOpportunity {
   source: string;
   created_at: string;
   updated_at: string;
+  // Расширенные поля (опциональны — каталог умеет читать и старые записи)
+  opportunity_type?: OpportunityType;
+  organizer?: string | null;
+  country?: string | null;
+  cost_type?: CostType;
+  age_min?: number | null;
+  age_max?: number | null;
+  citizenship?: string[];
+  international?: boolean;
+  documents?: string[];
+  tags?: string[];
+  language?: string;
+  source_url?: string | null;
+  confidence?: number | null;
+  raw_excerpt?: string | null;
+  validation_issues?: string[];
+  translation_status?: string;
+  title_en?: string | null;
+  title_ru?: string | null;
+  title_kz?: string | null;
+  description_en?: string | null;
+  description_ru?: string | null;
+  description_kz?: string | null;
+  last_checked_at?: string | null;
+  status?: string;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), process.env.DISCOVERY_DATA_DIR ?? '.data');
-const DRAFTS_FILE = path.join(DATA_DIR, 'drafts.json');
-const CATALOG_FILE = path.join(DATA_DIR, 'catalog.json');
+export function dataDir(): string {
+  return path.resolve(process.cwd(), process.env.DISCOVERY_DATA_DIR ?? '.data');
+}
+
+// readJson/writeJson всегда берут актуальный dataDir(), поэтому здесь только имена файлов.
+// Это позволяет тестам и запускам менять DISCOVERY_DATA_DIR во время работы процесса.
+const DRAFTS_FILE = 'drafts.json';
+const CATALOG_FILE = 'catalog.json';
+const CHECKS_FILE = 'deadline-checks.json';
+
+export async function readDataJson<T>(file: string, fallback: T): Promise<T> {
+  return readJson<T>(file, fallback);
+}
+
+export async function writeDataJson(file: string, data: unknown): Promise<void> {
+  await writeJson(file, data);
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
+  // Всегда читаем из актуального dataDir(): тесты и запуски могут менять DISCOVERY_DATA_DIR.
+  const target = path.join(dataDir(), path.basename(file));
   try {
-    const raw = await fs.readFile(file, 'utf8');
+    const raw = await fs.readFile(target, 'utf8');
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
@@ -64,10 +127,13 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson(file: string, data: unknown): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = `${file}.tmp`;
+  const dir = dataDir();
+  await fs.mkdir(dir, { recursive: true });
+  const target = path.join(dir, path.basename(file));
+  // Уникальный tmp: параллельные записи в одном процессе не должны перетирать один и тот же файл.
+  const tmp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
-  await fs.rename(tmp, file);
+  await fs.rename(tmp, target);
 }
 
 export function idFromUrl(url: string): string {
@@ -170,6 +236,25 @@ export async function saveExtracted(
       status: autoRejected ? 'rejected' : 'draft',
       foundAt: now,
       ...(autoRejected ? { reviewedAt: now } : {}),
+      opportunityType: (extracted as { opportunityType?: OpportunityType }).opportunityType ?? 'other',
+      organizer: extracted.organizer ?? null,
+      country: extracted.country ?? null,
+      costType: extracted.costType ?? 'unknown',
+      ageMin: extracted.ageMin ?? null,
+      ageMax: extracted.ageMax ?? null,
+      citizenship: extracted.citizenship ?? [],
+      international: extracted.international ?? false,
+      documents: extracted.documents ?? [],
+      tags: extracted.tags ?? [],
+      rawExcerpt: (item.summary ?? '').slice(0, 600),
+      validationIssues: (extracted as { validationIssues?: string[] }).validationIssues ?? [],
+      translationStatus: (extracted as { translationStatus?: 'none' | 'done' | 'failed' }).translationStatus ?? 'none',
+      titleEn: (extracted as { titleEn?: string | null }).titleEn ?? null,
+      titleRu: (extracted as { titleRu?: string | null }).titleRu ?? null,
+      titleKz: (extracted as { titleKz?: string | null }).titleKz ?? null,
+      descriptionEn: (extracted as { descriptionEn?: string | null }).descriptionEn ?? null,
+      descriptionRu: (extracted as { descriptionRu?: string | null }).descriptionRu ?? null,
+      descriptionKz: (extracted as { descriptionKz?: string | null }).descriptionKz ?? null,
     });
 
     // added — это то, что попало в рабочую очередь; отсеянные считаем отдельно.
@@ -234,10 +319,117 @@ function applyReview(
     source: draft.sourceName,
     created_at: now,
     updated_at: now,
+    opportunity_type: draft.opportunityType ?? 'other',
+    organizer: draft.organizer ?? null,
+    country: draft.country ?? null,
+    cost_type: draft.costType ?? 'unknown',
+    age_min: draft.ageMin ?? null,
+    age_max: draft.ageMax ?? null,
+    citizenship: draft.citizenship ?? [],
+    international: draft.international ?? false,
+    documents: draft.documents ?? [],
+    tags: draft.tags ?? [],
+    language: draft.language,
+    source_url: draft.link,
+    confidence: draft.confidence,
+    raw_excerpt: draft.rawExcerpt ?? null,
+    validation_issues: draft.validationIssues ?? [],
+    translation_status: draft.translationStatus ?? 'none',
+    title_en: draft.titleEn ?? null,
+    title_ru: draft.titleRu ?? null,
+    title_kz: draft.titleKz ?? null,
+    description_en: draft.descriptionEn ?? null,
+    description_ru: draft.descriptionRu ?? null,
+    description_kz: draft.descriptionKz ?? null,
+    last_checked_at: now,
+    status: 'published',
   };
 
   if (existing >= 0) catalog[existing] = { ...entry, created_at: catalog[existing].created_at };
   else catalog.unshift(entry);
+}
+
+export interface DraftEditPatch {
+  title?: string;
+  description?: string;
+  category?: string;
+  opportunityType?: OpportunityType;
+  format?: string;
+  gradeMin?: number | null;
+  gradeMax?: number | null;
+  ageMin?: number | null;
+  ageMax?: number | null;
+  deadline?: string | null;
+  requirements?: string[];
+  benefits?: string[];
+  documents?: string[];
+  organizer?: string | null;
+  country?: string | null;
+  costType?: CostType;
+  language?: string;
+  international?: boolean;
+  tags?: string[];
+  link?: string;
+  titleEn?: string | null;
+  titleRu?: string | null;
+  titleKz?: string | null;
+  descriptionEn?: string | null;
+  descriptionRu?: string | null;
+  descriptionKz?: string | null;
+}
+
+/** Ручная правка записи модератором (до или после публикации). */
+export async function updateDraft(
+  id: string,
+  patch: DraftEditPatch
+): Promise<{ draft: DraftOpportunity } | { error: string }> {
+  if (remote.isSupabaseStore()) return remote.remoteUpdateDraft(id, patch);
+
+  const [drafts, catalog] = await Promise.all([readDrafts(), readCatalog()]);
+  const draft = drafts.find((d) => d.id === id);
+  if (!draft) return { error: 'Draft not found' };
+
+  if (patch.title !== undefined) {
+    const title = patch.title.trim().slice(0, 200);
+    if (title.length < 4) return { error: 'title too short' };
+    draft.title = title;
+  }
+  if (patch.description !== undefined) draft.description = patch.description.trim().slice(0, 1500);
+  if (patch.category !== undefined) draft.category = patch.category;
+  if (patch.opportunityType !== undefined) draft.opportunityType = patch.opportunityType;
+  if (patch.format !== undefined && ['online', 'offline', 'hybrid'].includes(patch.format)) draft.format = patch.format;
+  if (patch.gradeMin !== undefined) draft.gradeMin = patch.gradeMin;
+  if (patch.gradeMax !== undefined) draft.gradeMax = patch.gradeMax;
+  if (patch.ageMin !== undefined) draft.ageMin = patch.ageMin;
+  if (patch.ageMax !== undefined) draft.ageMax = patch.ageMax;
+  if (patch.deadline !== undefined) draft.deadline = patch.deadline ? normalizeDeadline(patch.deadline) : null;
+  if (patch.requirements !== undefined) draft.requirements = patch.requirements.slice(0, 10);
+  if (patch.benefits !== undefined) draft.benefits = patch.benefits.slice(0, 10);
+  if (patch.documents !== undefined) draft.documents = patch.documents.slice(0, 10);
+  if (patch.organizer !== undefined) draft.organizer = patch.organizer;
+  if (patch.country !== undefined) draft.country = patch.country;
+  if (patch.costType !== undefined) draft.costType = patch.costType;
+  if (patch.language !== undefined) draft.language = patch.language;
+  if (patch.international !== undefined) draft.international = patch.international;
+  if (patch.tags !== undefined) draft.tags = patch.tags.slice(0, 8);
+  if (patch.link !== undefined && /^https?:\/\//i.test(patch.link)) draft.link = patch.link;
+  if (patch.titleEn !== undefined) draft.titleEn = patch.titleEn;
+  if (patch.titleRu !== undefined) draft.titleRu = patch.titleRu;
+  if (patch.titleKz !== undefined) draft.titleKz = patch.titleKz;
+  if (patch.descriptionEn !== undefined) draft.descriptionEn = patch.descriptionEn;
+  if (patch.descriptionRu !== undefined) draft.descriptionRu = patch.descriptionRu;
+  if (patch.descriptionKz !== undefined) draft.descriptionKz = patch.descriptionKz;
+  draft.lastCheckedAt = new Date().toISOString();
+
+  if (draft.status === 'approved') applyReview(draft, 'approve', catalog);
+
+  await Promise.all([writeJson(DRAFTS_FILE, drafts), writeJson(CATALOG_FILE, catalog)]);
+  return { draft };
+}
+
+function normalizeDeadline(value: string): string | null {
+  const m = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? value.trim() : null;
 }
 
 /**
@@ -315,8 +507,6 @@ export async function purgeRejected(
   await writeJson(DRAFTS_FILE, kept);
   return { removed: drafts.length - kept.length, kept: kept.length };
 }
-
-const CHECKS_FILE = path.join(DATA_DIR, 'deadline-checks.json');
 
 /** Когда по записи последний раз дочитывали страницу ради срока: id → ISO-дата. */
 export async function readDeadlineChecks(): Promise<Record<string, string>> {
@@ -473,17 +663,22 @@ async function filterDuplicates(
  * reject — ниже порога. Записи, уже имеющие другой статус, не трогаются.
  */
 const TEACHER_PATTERN = /(педагог|учител|мұғалім|ұстаз|преподавател|воспитател)/i;
-const STUDENT_PATTERN = /(школьник|оқушы|учащ|сынып|класс|олимпиад)/i;
+const STUDENT_PATTERN = /(школьник|оқушы|учащ|сынып|класс|олимпиад|студент|student|school)/i;
+const DOCTORAL_PATTERN = /(ph\.?\s*d|doctoral|doctorate|аспирант|докторант|ординатур|резидентур)/i;
 
 /**
- * Целевая аудитория платформы — школьники 8–11 классов.
- * Отсекаем вузовское (`gradeMin 12`) и профессиональное: «Дарын» регулярно публикует
- * конкурсы и семинары для учителей, и модель принимает их за возможность для школьника.
+ * Целевая аудитория платформы — школьники и студенты (14–22 лет, без верхнего ограничения
+ * по возрасту для подходящих программ). Отсекаем только заведомо «не наше»:
+ *  - конкурсы и семинары для учителей/преподавателей (без слова про учеников в заголовке);
+ *  - аспирантуру/докторантуру/ординатуру (программы для тех, кто уже получил высшее);
+ *  - записи с классом выше 12.
+ * Записи для студентов вузов (gradeMin 12) — валидная аудитория 17–22 лет.
  */
 export function isTargetAudience(draft: { gradeMin: number | null; title?: string }): boolean {
-  if ((draft.gradeMin ?? 0) >= 12) return false;
+  if ((draft.gradeMin ?? 0) > 12) return false;
   const title = draft.title ?? '';
   if (TEACHER_PATTERN.test(title) && !STUDENT_PATTERN.test(title)) return false;
+  if (DOCTORAL_PATTERN.test(title) && !STUDENT_PATTERN.test(title)) return false;
   return true;
 }
 

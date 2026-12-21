@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkAdmin, requireAdmin } from './auth';
+import { checkAdmin, requireAdmin, requireCron } from './auth';
 
 /** Крошечный `Request`: роуты принимают именно его. */
 const req = (init: { headers?: Record<string, string>; url?: string } = {}) =>
@@ -71,5 +71,29 @@ describe('requireAdmin', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('ADMIN_TOKEN', 's3cret');
     expect(requireAdmin(req({ headers: { authorization: 'Bearer s3cret' } }))).toBeNull();
+  });
+});
+
+describe('requireCron', () => {
+  it('без CRON_SECRET в production отвечает 503, а не пускает всех', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CRON_SECRET', '');
+    expect(requireCron(req())?.status).toBe(503);
+  });
+
+  it('локально без секрета пропускает', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('CRON_SECRET', '');
+    expect(requireCron(req())).toBeNull();
+  });
+
+  it('с секретом принимает Bearer, X-Cron-Secret и ?secret=, отклоняя чужой', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CRON_SECRET', 'cron-secret');
+    expect(requireCron(req({ headers: { authorization: 'Bearer cron-secret' } }))).toBeNull();
+    expect(requireCron(req({ headers: { 'x-cron-secret': 'cron-secret' } }))).toBeNull();
+    expect(requireCron(req({ url: 'http://localhost/api/cron/discover?secret=cron-secret' }))).toBeNull();
+    expect(requireCron(req({ headers: { authorization: 'Bearer wrong' } }))?.status).toBe(401);
+    expect(requireCron(req())?.status).toBe(401);
   });
 });

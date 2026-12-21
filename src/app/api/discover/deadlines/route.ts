@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/discovery/auth';
+import { requireDiscoveryAdmin } from '@/lib/user/server';
 import { refreshCatalogDeadlines } from '@/lib/discovery/run';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
  * срок подачи и классы. POST { "limit": 24 } — необязательно.
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
+  const denied = await requireDiscoveryAdmin(request);
   if (denied) return denied;
 
   let body: { limit?: number; force?: boolean } = {};

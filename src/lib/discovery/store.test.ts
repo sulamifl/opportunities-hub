@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
  * Хранилище читает `.data` при импорте модуля, поэтому работаем на временной папке:
  * env выставляется до `await import('./store')`, иначе тест писал бы в настоящий каталог.
  */
-const dir = path.join(os.tmpdir(), `mentoria-store-${process.pid}-${Date.now()}`);
+const dir = path.join(os.tmpdir(), `opp-hub-store-${process.pid}-${Date.now()}`);
 process.env.DISCOVERY_DATA_DIR = dir;
 delete process.env.DISCOVERY_STORE;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -102,8 +102,9 @@ afterAll(async () => {
 });
 
 describe('isTargetAudience', () => {
-  it('отсекает вуз и аспирантуру', () => {
-    expect(store.isTargetAudience({ gradeMin: 12, title: 'Любой конкурс' })).toBe(false);
+  it('отсекает аспирантуру, но оставляет студентов вузов', () => {
+    expect(store.isTargetAudience({ gradeMin: 12, title: 'PhD Fellowship' })).toBe(false);
+    expect(store.isTargetAudience({ gradeMin: 12, title: 'Стипендия для студентов вузов' })).toBe(true);
     expect(store.isTargetAudience({ gradeMin: 10, title: 'Любой конкурс' })).toBe(true);
   });
 

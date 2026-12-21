@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/discovery/auth';
+import { requireDiscoveryAdmin } from '@/lib/user/server';
 import { dedupeCatalog } from '@/lib/discovery/store';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
  * POST { "apply": false } — только показать пары, ничего не снимая с публикации.
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
+  const denied = await requireDiscoveryAdmin(request);
   if (denied) return denied;
 
   let body: { apply?: boolean; threshold?: number } = {};

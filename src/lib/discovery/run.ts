@@ -1,5 +1,5 @@
 import { collectFromSources, fetchDetailText, takeFairShare } from './collect';
-import { extractOpportunities, enrichFromPage, type PageFacts } from './extract';
+import { extractOpportunities, enrichFromPage, type ExtractedOpportunity, type PageFacts } from './extract';
 import { calibrateConfidence, isExpired } from './score';
 import {
   expirePublishedInCatalog,
@@ -13,12 +13,17 @@ import {
   withdrawPublished,
   type CatalogFactUpdate,
 } from './store';
-import { DISCOVERY_SOURCES, getSource } from './sources';
+import type { ApiConfig, SourceKind } from './sources';
 import { fetchMlhCalendar, findMlhDate } from './mlh';
+import { getAllSources } from './registry';
+import { recordRun, recordSourceResult } from './registry';
+import { validateExtracted } from './validate';
+import { translateOpportunity } from './translate';
+import { hasAI } from '@/lib/ai/qwen';
 
 export interface RunOptions {
   sourceIds?: string[];
-  /** Сколько сырых записей максимум отправлять в LLM (защита от расходов) */
+  /** Сколько сырых записей максимум отправлять в модель/детерминированный разбор (защита от расходов) */
   limit?: number;
   batchSize?: number;
   /**
@@ -26,7 +31,19 @@ export interface RunOptions {
    * Каждая страница — +1 сетевой запрос и +1 вызов модели, они идут параллельно.
    */
   maxDetailFetch?: number;
+  trigger?: 'manual' | 'cron' | 'script';
 }
+
+type StoredExtraction = ExtractedOpportunity & {
+  validationIssues?: string[];
+  translationStatus?: 'none' | 'done' | 'failed';
+  titleEn?: string | null;
+  titleRu?: string | null;
+  titleKz?: string | null;
+  descriptionEn?: string | null;
+  descriptionRu?: string | null;
+  descriptionKz?: string | null;
+};
 
 export interface RunReport {
   startedAt: string;
@@ -37,6 +54,8 @@ export interface RunReport {
   rejected: number;
   added: number;
   skipped: number;
+  /** Записи, не прошедшие валидацию (нет названия/описания/некорректная ссылка) */
+  invalid: number;
   collectErrors: { sourceId: string; error: string }[];
   extractionErrors: string[];
   /** Примеры отклонённого моделью — чтобы видеть, не отброшены ли реальные возможности */
@@ -47,7 +66,7 @@ export interface RunReport {
   deadlinesFound: number;
   /** Сколько записей сразу ушло в «отклонённые», потому что срок подачи уже прошёл */
   expired: number;
-  /** Сколько записей сразу ушло в «отклонённые», потому что они не для 8–11 классов */
+  /** Сколько записей сразу ушло в «отклонённые», потому что они не для целевой аудитории */
   offTarget: number;
   pageErrors: string[];
 }
@@ -55,16 +74,16 @@ export interface RunReport {
 export async function runDiscovery(options: RunOptions = {}): Promise<RunReport> {
   const startedAt = new Date().toISOString();
 
+  const allSources = await getAllSources();
   const sources = (
     options.sourceIds?.length
-      ? options.sourceIds.map(getSource).filter((s): s is NonNullable<typeof s> => Boolean(s))
-      : DISCOVERY_SOURCES.filter((s) => s.enabled)
-    // 9 источников: 6 KZ (Дарын ×5, Yessenov) + 3 международных
-  ).slice(0, 10);
+      ? options.sourceIds.map((id) => allSources.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => Boolean(s))
+      : allSources.filter((s) => s.enabled)
+  ).slice(0, 24);
 
   const { items, errors: collectErrors } = await collectFromSources(sources);
 
-  const limit = Math.min(options.limit ?? 24, 60);
+  const limit = Math.min(options.limit ?? 24, 80);
   const known = await getKnownIds();
   const seen = new Set<string>();
   const freshItems = items.filter((item) => {
@@ -120,40 +139,94 @@ export async function runDiscovery(options: RunOptions = {}): Promise<RunReport>
   });
 
   let deadlinesFound = 0;
+  let invalid = 0;
 
-  const pairs = accepted.map((entry) => {
+  const validated: { item: (typeof accepted)[number]['item']; extracted: StoredExtraction }[] = [];
+
+  for (const entry of accepted) {
     const facts = factsByUrl.get(entry.item.url);
     const deadline = entry.result.deadline ?? facts?.deadline ?? null;
     const gradeMin = entry.result.gradeMin ?? facts?.gradeMin ?? null;
     const gradeMax = entry.result.gradeMax ?? facts?.gradeMax ?? null;
     if (!entry.result.deadline && deadline) deadlinesFound += 1;
 
-    return {
-      item: entry.item,
-      extracted: {
-        ...entry.result,
-        deadline,
-        gradeMin,
-        gradeMax,
-        // LLM ставит 0.8+ почти всегда — заменяем на калиброванную оценку по проверяемым признакам
-        confidence: calibrateConfidence({
-          url: entry.item.url,
-          title: entry.result.title,
-          description: entry.result.description,
-          deadline,
-          gradeMin,
-          gradeMax,
-          requirements: entry.result.requirements,
-          benefits: entry.result.benefits,
-          language: entry.result.language,
-          sourceName: entry.item.sourceName,
-          llmConfidence: entry.result.confidence,
-        }).score,
-      },
-    };
-  });
+    const calibrated = calibrateConfidence({
+      url: entry.item.url,
+      title: entry.result.title,
+      description: entry.result.description,
+      deadline,
+      gradeMin,
+      gradeMax,
+      requirements: entry.result.requirements,
+      benefits: entry.result.benefits,
+      language: entry.result.language,
+      sourceName: entry.item.sourceName,
+      llmConfidence: entry.result.confidence,
+    }).score;
 
-  const { added, skipped, expired, offTarget } = await saveExtracted(pairs);
+    // Стадия Validation: нормализация + проверка обязательных полей, без выдумывания данных.
+    const validation = validateExtracted(
+      { ...entry.result, deadline, gradeMin, gradeMax, confidence: calibrated },
+      { url: entry.item.url, now: new Date() }
+    );
+    if (!validation.valid) {
+      invalid += 1;
+      pageErrors.push(`${entry.item.url}: validation failed (${validation.issues.join(', ')})`.slice(0, 200));
+      continue;
+    }
+    validated.push({
+      item: entry.item,
+      extracted: { ...validation.value, confidence: calibrated, validationIssues: validation.issues },
+    });
+  }
+
+  // Стадия Translation (RU/EN): работает при настроенном AI-ключе; без ключа — язык оригинала.
+  const translatedPairs = await Promise.all(
+    validated.map(async (pair) => {
+      const translation = await translateOpportunity({
+        title: pair.extracted.title,
+        description: pair.extracted.description,
+        language: pair.extracted.language,
+      });
+      return {
+        ...pair,
+        extracted: {
+          ...pair.extracted,
+          translationStatus: translation.status === 'failed' ? ('failed' as const) : translation.status === 'done' ? ('done' as const) : ('none' as const),
+          titleEn: translation.titleEn,
+          titleRu: translation.titleRu,
+          titleKz: translation.titleKz,
+          descriptionEn: translation.descriptionEn,
+          descriptionRu: translation.descriptionRu,
+          descriptionKz: translation.descriptionKz,
+        } satisfies StoredExtraction,
+      };
+    })
+  );
+  void hasAI;
+
+  const { added, skipped, expired, offTarget } = await saveExtracted(translatedPairs);
+
+  // Мониторинг источников: статус, ошибка, сколько нашли и сколько попало в очередь.
+  const addedBySource = new Map<string, number>();
+  for (const pair of translatedPairs) {
+    addedBySource.set(pair.item.sourceId, (addedBySource.get(pair.item.sourceId) ?? 0) + 1);
+  }
+  const errorBySource = new Map(collectErrors.map((error) => [error.sourceId, error.error]));
+  const finishedAt = new Date().toISOString();
+  await Promise.all(
+    sources.map((source) => {
+      const found = items.filter((item) => item.sourceId === source.id).length;
+      const error = errorBySource.get(source.id);
+      return recordSourceResult(source.id, {
+        lastRunAt: finishedAt,
+        lastStatus: error ? 'error' : found === 0 ? 'empty' : 'ok',
+        lastError: error,
+        itemsFound: found,
+        itemsPublished: addedBySource.get(source.id) ?? 0,
+      });
+    })
+  );
 
   const rejectedSamples = limited
     .map((item, index) => ({ item, result: results[index] }))
@@ -165,15 +238,16 @@ export async function runDiscovery(options: RunOptions = {}): Promise<RunReport>
       source: entry.item.sourceName,
     }));
 
-  return {
+  const report: RunReport = {
     startedAt,
-    finishedAt: new Date().toISOString(),
+    finishedAt,
     sourcesUsed: sources.map((s) => s.id),
     collected: items.length,
     classified: limited.length,
-    rejected: limited.length - pairs.length,
+    rejected: limited.length - accepted.length,
     added,
     skipped,
+    invalid,
     collectErrors,
     extractionErrors,
     rejectedSamples,
@@ -183,6 +257,29 @@ export async function runDiscovery(options: RunOptions = {}): Promise<RunReport>
     offTarget,
     pageErrors,
   };
+
+  await recordRun({
+    startedAt,
+    finishedAt,
+    trigger: options.trigger ?? 'manual',
+    sourcesUsed: sources.length,
+    collected: report.collected,
+    classified: report.classified,
+    rejected: report.rejected,
+    added: report.added,
+    skipped: report.skipped,
+    expired: report.expired,
+    offTarget: report.offTarget,
+    invalid: report.invalid,
+    errors: [
+      ...collectErrors.map((e) => `${e.sourceId}: ${e.error}`),
+      ...extractionErrors,
+      ...pageErrors,
+    ].slice(0, 20),
+    report: report as unknown as Record<string, unknown>,
+  });
+
+  return report;
 }
 
 export interface DeadlineRefreshReport {

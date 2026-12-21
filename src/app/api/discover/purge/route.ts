@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/discovery/auth';
+import { requireDiscoveryAdmin } from '@/lib/user/server';
 import { draftStats, purgeRejected } from '@/lib/discovery/store';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
  * POST { "olderThanDays": 30 } — по умолчанию 30 дней; `0` удаляет все отклонённые.
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
+  const denied = await requireDiscoveryAdmin(request);
   if (denied) return denied;
 
   let body: { olderThanDays?: number } = {};

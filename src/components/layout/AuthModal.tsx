@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 
 export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen: boolean; onClose: () => void; mode?: 'login' | 'register' }) {
+  const t = useTranslations('auth');
   const [authMode, setAuthMode] = useState(mode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -13,6 +15,13 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
   const [loading, setLoading] = useState(false);
   const { signIn, signUp } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    if (isOpen) {
+      setAuthMode(mode);
+      setError('');
+    }
+  }, [isOpen, mode]);
 
   if (!isOpen) return null;
 
@@ -33,8 +42,8 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
         onClose();
         router.push('/onboarding');
       }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
     } finally {
       setLoading(false);
     }
@@ -53,6 +62,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
           onClick={onClose}
           className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
           style={{ background: 'var(--surface)', color: 'var(--fg-dim)' }}
+          aria-label="Close"
         >
           ✕
         </button>
@@ -65,10 +75,10 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
             <span className="text-[20px]">🔐</span>
           </div>
           <h2 className="font-display text-[1.5rem] sm:text-[1.75rem] font-bold" style={{ color: 'var(--fg)' }}>
-            {authMode === 'login' ? 'Welcome Back' : 'Join Mentoria'}
+            {authMode === 'login' ? t('login.title') : t('register.title')}
           </h2>
           <p className="text-[13px] sm:text-[14px] mt-1" style={{ color: 'var(--fg-dim)' }}>
-            {authMode === 'login' ? 'Sign in to continue your journey' : 'Start your educational adventure'}
+            {authMode === 'login' ? t('login.subtitle') : t('register.subtitle')}
           </p>
         </div>
 
@@ -86,7 +96,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
           {authMode === 'register' && (
             <div>
               <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--fg-dim)' }}>
-                Full Name
+                {t('register.fullName')}
               </label>
               <input
                 type="text"
@@ -96,7 +106,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
                 style={{ background: 'var(--surface)', color: 'var(--fg)', border: '1px solid var(--border)' }}
                 onFocus={e => e.target.style.borderColor = 'var(--accent)'}
                 onBlur={e => e.target.style.borderColor = 'var(--border)'}
-                placeholder="Enter your name"
+                placeholder="Aruzhan S."
                 required
               />
             </div>
@@ -104,7 +114,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
 
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--fg-dim)' }}>
-              Email
+              {t('login.email')}
             </label>
             <input
               type="email"
@@ -121,17 +131,18 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
 
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--fg-dim)' }}>
-              Password
+              {t('login.password')}
             </label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
               className="w-full px-4 py-3 rounded-[var(--radius-sm)] text-[14px] outline-none transition-all"
               style={{ background: 'var(--surface)', color: 'var(--fg)', border: '1px solid var(--border)' }}
               onFocus={e => e.target.style.borderColor = 'var(--accent)'}
               onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              placeholder="Min 6 characters"
+              placeholder="••••••"
               required
             />
           </div>
@@ -144,9 +155,9 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
             {loading ? (
               <span className="flex items-center justify-center gap-2">
                 <span className="w-4 h-4 border-2 border-[#0a0a0f] border-t-transparent rounded-full animate-spin" />
-                Loading...
+                {t('login.loading')}
               </span>
-            ) : authMode === 'login' ? 'Sign In' : 'Create Account'}
+            ) : authMode === 'login' ? t('login.submit') : t('register.submit')}
           </button>
         </form>
 
@@ -154,24 +165,24 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
         <p className="mt-5 text-center text-[14px]" style={{ color: 'var(--fg-dim)' }}>
           {authMode === 'login' ? (
             <>
-              New here?{' '}
+              {t('login.noAccount')}{' '}
               <button
-                onClick={() => setAuthMode('register')}
+                onClick={() => { setError(''); setAuthMode('register'); }}
                 className="font-semibold cursor-pointer transition-all"
                 style={{ color: 'var(--accent)' }}
               >
-                Get Started
+                {t('login.register')}
               </button>
             </>
           ) : (
             <>
-              Already have an account?{' '}
+              {t('register.hasAccount')}{' '}
               <button
-                onClick={() => setAuthMode('login')}
+                onClick={() => { setError(''); setAuthMode('login'); }}
                 className="font-semibold cursor-pointer transition-all"
                 style={{ color: 'var(--accent)' }}
               >
-                Sign In
+                {t('register.login')}
               </button>
             </>
           )}

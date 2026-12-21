@@ -1,7 +1,27 @@
 # AI Discovery + RAG
 
-Автономный обход источников → извлечение через Qwen → очередь модерации → публикация в каталог.
+Автономный обход источников → извлечение (Qwen/OpenAI или детерминированные правила) → валидация → перевод → дедупликация → очередь модерации → публикация в каталог.
 Ассистент «Джарвис» отвечает по этому каталогу через RAG, а не «из головы модели».
+
+## Актуальное состояние (апгрейд платформы, миграция 006)
+
+Конвейер: **Discovery → Collection → Extraction → Validation → Deduplication → Moderation → Publication**.
+
+| Этап / функция | Где |
+| --- | --- |
+| Сетевой слой: SSRF-защита, `robots.txt`, троттлинг по хостам, таймауты/лимиты | `src/lib/discovery/net.ts` |
+| Источники: `rss`, `html`, `wp`, `telegram` (публичное веб-превью `t.me/s/<channel>`), `api` | `src/lib/discovery/collect.ts`, `sources.ts` |
+| Реестр пользовательских источников + здоровье + история запусков | `src/lib/discovery/registry.ts` |
+| Извлечение полей (тип, страна, возраст/классы, стоимость, гражданство, документы, организатор, ссылки) | `src/lib/discovery/extract.ts` |
+| Валидация (обязательные поля, URL, прошедшие дедлайны, перевёрнутые диапазоны 1–12) | `src/lib/discovery/validate.ts` |
+| Переводы EN/RU/KZ (`title_en/ru/kz`, `description_*`, `translation_status`) | `src/lib/discovery/translate.ts` |
+| Хранилище (файлы `.data/` + Supabase при `DISCOVERY_STORE=supabase`) | `src/lib/discovery/store.ts`, `remote.ts` |
+| Оркестратор + второй проход по дедлайнам + снятие просроченных | `src/lib/discovery/run.ts` |
+| Каталог: объединение discovery + Supabase, фильтры RU/EN, рекомендации | `src/lib/catalog/filter.ts`, `server.ts` |
+| Пользовательские данные (профиль, избранное, трекер, уведомления) | `src/lib/user/store.ts`, `server.ts`, `notifications.ts` |
+| Админ-панель (очередь, источники, мониторинг) | `src/components/discovery/DiscoveryPanel.tsx` |
+
+Публичный каталог `/api/catalog` отдаёт только опубликованное/одобренное и не показывает заглушки (`example.com`) и просроченные записи. Без `QWEN_API_KEY`/`OPENAI_API_KEY` извлечение работает по правилам, переводы помечаются как недоступные (без выдумывания текста). Пользовательские API (`/api/me/*`) требуют проверенный JWT Supabase; админ-API — `ADMIN_TOKEN` или JWT пользователя с `profiles.is_admin = true`. До применения миграции `supabase/migrations/006_platform_upgrade.sql` данные работают через файловый fallback в `.data/`.
 
 ## Компоненты
 
@@ -317,14 +337,14 @@ Nottingham Developing Solutions Master's `12`, IsDB Scholarship `12`, UNESCO You
 Первая чистка (25 записей): три пары по ссылке — «Әбіш оқулары», «Мұқағали Мақатаев оқулары»,
 республиканская олимпиада 7–8 классов. Каталог 25 → 22, повторный прогон — `duplicates: 0`.
 
-## Доступ к админ-API (ADMIN_TOKEN)
+## Доступ к админ-API (ADMIN_TOKEN или Supabase-админ)
 
 `/api/discover*` умеет запускать LLM-обход (это деньги), публиковать, отклонять и снимать
-записи. Раньше роуты были открыты всем: `CRON_SECRET` закрывал только `/api/cron/discover`,
-а панель ходила без авторизации. Теперь проверка одна на все роуты —
-[`auth.ts`](src/lib/discovery/auth.ts) → `requireAdmin(request)`.
+записи. Проверка одна на все роуты — [`requireDiscoveryAdmin()`](src/lib/user/server.ts):
+подходит либо `ADMIN_TOKEN` (как раньше), либо Supabase JWT пользователя, у которого
+`profiles.is_admin = true`.
 
-Токен — переменная `ADMIN_TOKEN`, принимается тремя способами:
+Токен `ADMIN_TOKEN` принимается тремя способами:
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" 'http://localhost:3000/api/discover'
@@ -333,16 +353,16 @@ curl 'http://localhost:3000/api/discover?status=draft&token='$ADMIN_TOKEN
 ```
 
 - `ADMIN_TOKEN` задан → без верного токена 401 (сравнение constant-time, чужой токен и
-  обрезанный не проходят);
+  обрезанный не проходят); валидный Supabase JWT админа тоже пускает;
 - `ADMIN_TOKEN` не задан, `NODE_ENV !== production` → доступ открыт: локальная панель работает
   без лишнего трения;
 - `ADMIN_TOKEN` не задан в production → 503. Отказ выбран намеренно: лучше нерабочая панель,
   чем открытый эндпоинт, который публикует мусор и жжёт квоту модели.
 
 Панель [`DiscoveryPanel`](src/components/discovery/DiscoveryPanel.tsx) держит токен в
-`localStorage` (`mentoria-admin-token`), все запросы идут через один вход `api()`, а поле
-ввода появляется само, как только сервер ответил 401/503. Правила проверки покрыты
-`src/lib/discovery/auth.test.ts` (`npm test`).
+`localStorage` (`opp-hub-admin-token`) либо берёт Supabase access token, все запросы идут
+через один вход `api()`, а поле ввода появляется само, как только сервер ответил 401/503.
+Правила проверки покрыты `src/lib/discovery/auth.test.ts` и тестами `src/lib/user/*.test.ts`.
 
 ### Как задать токен
 
@@ -416,12 +436,14 @@ npm из homebrew, секрет — из `.env.local`, а не из окруже
 
 Ручной прогон того же скрипта: `./scripts/local-cron-discover.sh 3000`.
 
-Эндпоинт защищён: без `Authorization: Bearer $CRON_SECRET` (или `?secret=`) отвечает 401.
-Если `CRON_SECRET` не задан вовсе — эндпоинт открыт (только для локальной разработки).
+Эндпоинт защищён [`requireCron()`](src/lib/discovery/auth.ts): с `CRON_SECRET` принимает
+`Authorization: Bearer $CRON_SECRET`, `X-Cron-Secret` или `?secret=`, иначе отвечает 401.
+Если `CRON_SECRET` не задан: в production — 503 (эндпоинт выключен, а не открыт всем),
+локально вне production — доступ открыт для разработки.
 
 ## Тесты
 
-Детерминированные части пайплайна покрыты vitest — сеть и LLM в тестах не участвуют
+Детерминированные части платформы покрыты vitest — сеть и LLM в тестах не участвуют
 (эмбеддинги и Qwen подменяются через `vi.mock`):
 
 ```sh
@@ -429,23 +451,25 @@ npm test          # vitest run
 npm run test:watch
 ```
 
-`src/lib/discovery/*.test.ts`: `isTargetAudience` и `batchReview` (публикация только целевой
+126 тестов в 12 файлах (`src/lib/discovery/*.test.ts`, `src/lib/catalog/filter.test.ts`,
+`src/lib/user/store.test.ts`): `isTargetAudience` и `batchReview` (публикация только целевой
 аудитории, дубль опубликованного не публикуется), `linkKey`/`findDuplicateGroups` (ru/kz пары
 склеиваются, разные хакатоны — нет), `mlhKey`/`parseMlhSeason`/`findMlhDate`, `isExpired`/
-`calibrateConfidence`/`scoreTier`, `checkAdmin` (401/503/пропуск в dev), `takeFairShare`
-(источник в конце списка не отваливается), `purgeRejected` и `markDeadlineChecked`.
-Всего 56 тестов в 6 файлах. Тесты нашли два настоящих дефекта: кириллические
-`\b`-паттерны в `score.ts` не срабатывали вовсе, а `Math.round` в `daysUntil` округлял
-только что прошедший срок до нуля.
+`calibrateConfidence`/`scoreTier`, `checkAdmin`/`requireCron` (401/503/пропуск в dev),
+`takeFairShare`, `purgeRejected`, `markDeadlineChecked`, парсеры лент (RSS/Atom, HTML, WP,
+Devpost, generic API, Telegram), SSRF/`robots.txt`, валидация извлечённых записей, фильтры
+каталога и рекомендации, реестр источников, санитизация профиля (без privilege escalation),
+избранное, трекер и дедупликация уведомлений.
 
 ## Хранилище: файл или Supabase
 
-По умолчанию — файлы в `.data/` (`drafts.json`, `catalog.json`), без зависимостей.
-Для прода:
+По умолчанию — файлы в `.data/` (`drafts.json`, `catalog.json`, `sources.json`, `runs.json`,
+`source-health.json`, `deadline-checks.json`), без зависимостей. Для прода:
 
-1. Применить миграцию `supabase/migrations/004_discovery.sql`
-   (добавляет `opportunities.status`, `confidence`, `source`, `source_url`, `language`, `raw_excerpt`,
-   уникальный индекс по `source_url`, RLS-политики).
+1. Применить миграцию `supabase/migrations/006_platform_upgrade.sql` в Supabase SQL Editor
+   (идемпотентна и самодостаточна: расширенные поля `opportunities`, `opportunity_sources`,
+   `discovery_runs`, поля профиля и защита `is_admin`, `saved_opportunities`/`application_tracker`
+   с TEXT `opportunity_id`, таблицы `application_tracker` и `notifications`, RLS-политики).
 2. Прописать окружение:
 
    ```
@@ -454,10 +478,10 @@ npm run test:watch
    SUPABASE_SERVICE_ROLE_KEY=<service_role key>
    ```
 
-В этом режиме `store.ts` делегирует все операции в `remote.ts`, а модерация идёт
-в существующей админке Supabase: записи создаются со `status='draft'`, публикуются
-через `status='published'` (черновик с `confidence >= 0.85` помечается `is_featured`).
-Если `DISCOVERY_STORE=supabase`, но ключа нет — автоматически используется файловое хранилище.
+В этом режиме `store.ts` делегирует операции в `remote.ts`, а пользовательские данные — в
+таблицы Supabase. Если `SUPABASE_SERVICE_ROLE_KEY` не задан или схема ещё не расширена,
+автоматически используется файловое хранилище (в production на serverless файлы не
+переживают перезапуск — поэтому миграция обязательна).
 
 ## RAG
 

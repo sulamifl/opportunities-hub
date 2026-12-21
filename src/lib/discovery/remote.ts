@@ -28,13 +28,17 @@ import type {
  */
 
 const TEACHER_PATTERN = /(педагог|учител|мұғалім|ұстаз|преподавател|воспитател)/i;
-const STUDENT_PATTERN = /(школьник|оқушы|учащ|сынып|класс|олимпиад)/i;
+const STUDENT_PATTERN = /(школьник|оқушы|учащ|сынып|класс|олимпиад|студент|student|school)/i;
 
-/** То же, что `isTargetAudience()` в store: 8–11 классы, не вуз и не учительские конкурсы. */
+const DOCTORAL_PATTERN = /(ph\.?\s*d|doctoral|doctorate|аспирант|докторант|ординатур|резидентур)/i;
+
+/** То же, что `isTargetAudience()` в store: школьники и студенты (grade_min до 12), не учительские и не докторантские программы. */
 function isAudienceForSchool(gradeMin: number | null, title: string | null | undefined): boolean {
-  if ((gradeMin ?? 0) >= 12) return false;
+  if ((gradeMin ?? 0) > 12) return false;
   const text = title ?? '';
-  return !(TEACHER_PATTERN.test(text) && !STUDENT_PATTERN.test(text));
+  if (TEACHER_PATTERN.test(text) && !STUDENT_PATTERN.test(text)) return false;
+  if (DOCTORAL_PATTERN.test(text) && !STUDENT_PATTERN.test(text)) return false;
+  return true;
 }
 
 function hashUrl(url: string): string {
@@ -51,6 +55,11 @@ export function isSupabaseStore(): boolean {
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
     Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
   );
+}
+
+/** Service-role клиент для серверных модулей (пользовательские данные, источники, запуски). */
+export function serviceClient(): SupabaseClient {
+  return db();
 }
 
 function db(): SupabaseClient {
@@ -85,15 +94,35 @@ interface OpportunityRow {
   status: DraftStatus | 'published';
   confidence: number | string | null;
   source: string | null;
+  source_id?: string | null;
   source_url: string | null;
   language: string | null;
+  opportunity_type?: string | null;
+  organizer?: string | null;
+  country?: string | null;
+  cost_type?: string | null;
+  age_min?: number | null;
+  age_max?: number | null;
+  citizenship?: string[] | null;
+  international?: boolean | null;
+  documents?: string[] | null;
+  tags?: string[] | null;
+  raw_excerpt?: string | null;
+  translation_status?: string | null;
+  title_en?: string | null;
+  title_ru?: string | null;
+  title_kz?: string | null;
+  description_en?: string | null;
+  description_ru?: string | null;
+  description_kz?: string | null;
+  last_checked_at?: string | null;
   created_at: string;
   updated_at: string | null;
 }
 
 function toDraft(row: OpportunityRow): DraftOpportunity {
   return {
-    id: row.source_url ? hashUrl(row.source_url) : row.id,
+    id: row.id,
     title: row.title,
     description: row.description,
     category: row.category,
@@ -105,12 +134,31 @@ function toDraft(row: OpportunityRow): DraftOpportunity {
     benefits: row.benefits ?? [],
     language: row.language ?? 'ru',
     link: row.source_url ?? row.link ?? '',
-    sourceId: row.source ?? 'supabase',
+    sourceId: row.source_id ?? row.source ?? 'supabase',
     sourceName: row.source ?? 'Supabase',
     confidence: row.confidence === null ? 0.5 : Number(row.confidence),
     status: row.status === 'published' ? 'approved' : row.status,
     foundAt: row.created_at,
     reviewedAt: row.updated_at ?? undefined,
+    opportunityType: (row.opportunity_type as DraftOpportunity['opportunityType']) ?? 'other',
+    organizer: row.organizer ?? null,
+    country: row.country ?? null,
+    costType: (row.cost_type as DraftOpportunity['costType']) ?? 'unknown',
+    ageMin: row.age_min ?? null,
+    ageMax: row.age_max ?? null,
+    citizenship: row.citizenship ?? [],
+    international: Boolean(row.international),
+    documents: row.documents ?? [],
+    tags: row.tags ?? [],
+    rawExcerpt: row.raw_excerpt ?? undefined,
+    translationStatus: (row.translation_status as DraftOpportunity['translationStatus']) ?? 'none',
+    titleEn: row.title_en ?? null,
+    titleRu: row.title_ru ?? null,
+    titleKz: row.title_kz ?? null,
+    descriptionEn: row.description_en ?? null,
+    descriptionRu: row.description_ru ?? null,
+    descriptionKz: row.description_kz ?? null,
+    lastCheckedAt: row.last_checked_at ?? undefined,
   };
 }
 
@@ -132,6 +180,29 @@ function toCatalog(row: OpportunityRow): CatalogOpportunity {
     source: row.source ?? 'manual',
     created_at: row.created_at,
     updated_at: row.updated_at ?? row.created_at,
+    opportunity_type: (row.opportunity_type as CatalogOpportunity['opportunity_type']) ?? 'other',
+    organizer: row.organizer ?? null,
+    country: row.country ?? null,
+    cost_type: (row.cost_type as CatalogOpportunity['cost_type']) ?? 'unknown',
+    age_min: row.age_min ?? null,
+    age_max: row.age_max ?? null,
+    citizenship: row.citizenship ?? [],
+    international: Boolean(row.international),
+    documents: row.documents ?? [],
+    tags: row.tags ?? [],
+    language: row.language ?? undefined,
+    source_url: row.source_url ?? null,
+    confidence: row.confidence === null ? null : Number(row.confidence),
+    raw_excerpt: row.raw_excerpt ?? null,
+    translation_status: row.translation_status ?? 'none',
+    title_en: row.title_en ?? null,
+    title_ru: row.title_ru ?? null,
+    title_kz: row.title_kz ?? null,
+    description_en: row.description_en ?? null,
+    description_ru: row.description_ru ?? null,
+    description_kz: row.description_kz ?? null,
+    last_checked_at: row.last_checked_at ?? null,
+    status: row.status,
   };
 }
 
@@ -242,6 +313,15 @@ export async function remoteSaveExtracted(
     if (past) expired += 1;
     else if (offAudience) offTarget += 1;
 
+    const ext = extracted as ExtractedOpportunity & {
+      titleEn?: string | null;
+      titleRu?: string | null;
+      titleKz?: string | null;
+      descriptionEn?: string | null;
+      descriptionRu?: string | null;
+      descriptionKz?: string | null;
+      translationStatus?: 'none' | 'done' | 'failed';
+    };
     return {
       title: extracted.title,
       description: extracted.description,
@@ -255,10 +335,30 @@ export async function remoteSaveExtracted(
       link: item.url,
       source_url: item.url,
       source: item.sourceName,
+      source_id: item.sourceId,
       language: extracted.language,
       confidence: extracted.confidence,
       status: past || offAudience ? ('rejected' as const) : ('draft' as const),
       is_featured: false,
+      opportunity_type: extracted.opportunityType,
+      organizer: extracted.organizer,
+      country: extracted.country,
+      cost_type: extracted.costType,
+      age_min: extracted.ageMin,
+      age_max: extracted.ageMax,
+      citizenship: extracted.citizenship,
+      international: extracted.international,
+      documents: extracted.documents,
+      tags: extracted.tags,
+      raw_excerpt: (item.summary ?? '').slice(0, 600),
+      translation_status: ext.translationStatus ?? 'none',
+      title_en: ext.titleEn ?? null,
+      title_ru: ext.titleRu ?? null,
+      title_kz: ext.titleKz ?? null,
+      description_en: ext.descriptionEn ?? null,
+      description_ru: ext.descriptionRu ?? null,
+      description_kz: ext.descriptionKz ?? null,
+      last_checked_at: now.toISOString(),
     };
   });
 
@@ -304,6 +404,59 @@ export async function remoteReviewDraft(
   return { draft: toDraft({ ...target, status: action === 'approve' ? 'published' : 'rejected' }) };
 }
 
+export async function remoteUpdateDraft(
+  id: string,
+  patch: import('./store').DraftEditPatch
+): Promise<{ draft: DraftOpportunity } | { error: string }> {
+  const hash = hashUrl(id);
+  let { data: rows, error: readError } = await db().from('opportunities').select('*').eq('id', id).limit(1);
+  if (!readError && (!rows || rows.length === 0)) {
+    const fallback = await db().from('opportunities').select('*').limit(2000);
+    if (fallback.error) return { error: fallback.error.message };
+    rows = (fallback.data as Record<string, unknown>[]).filter(
+      (row) => typeof row.source_url === 'string' && hashUrl(row.source_url) === id
+    );
+  }
+  if (readError) return { error: readError.message };
+  const target = (rows as OpportunityRow[] | null)?.[0];
+  if (!target) return { error: 'Draft not found' };
+
+  const update: Record<string, unknown> = { updated_at: new Date().toISOString(), last_checked_at: new Date().toISOString() };
+  const set = (column: string, value: unknown) => {
+    if (value !== undefined) update[column] = value;
+  };
+  set('title', patch.title?.trim().slice(0, 200));
+  set('description', patch.description?.trim().slice(0, 1500));
+  set('category', patch.category);
+  set('opportunity_type', patch.opportunityType);
+  set('format', patch.format);
+  set('grade_min', patch.gradeMin);
+  set('grade_max', patch.gradeMax);
+  set('age_min', patch.ageMin);
+  set('age_max', patch.ageMax);
+  if (patch.deadline !== undefined) update.deadline = patch.deadline || null;
+  set('requirements', patch.requirements);
+  set('benefits', patch.benefits);
+  set('documents', patch.documents);
+  set('organizer', patch.organizer);
+  set('country', patch.country);
+  set('cost_type', patch.costType);
+  set('language', patch.language);
+  set('international', patch.international);
+  set('tags', patch.tags);
+  if (patch.link && /^https?:\/\//i.test(patch.link)) update.link = patch.link;
+  set('title_en', patch.titleEn);
+  set('title_ru', patch.titleRu);
+  set('title_kz', patch.titleKz);
+  set('description_en', patch.descriptionEn);
+  set('description_ru', patch.descriptionRu);
+  set('description_kz', patch.descriptionKz);
+
+  const { data, error } = await db().from('opportunities').update(update).eq('id', target.id).select('*').single();
+  if (error) return { error: error.message };
+  return { draft: toDraft(data as OpportunityRow) };
+}
+
 /** Тот же порог, что `DEDUPE_THRESHOLD` в store. */
 const DEDUPE_THRESHOLD = 0.6;
 
@@ -339,8 +492,8 @@ export async function remoteBatchReview(
     }
     if (row.status !== status) return false;
     const confidence = row.confidence === null ? 0.5 : Number(row.confidence);
-    // grade_min 12 — вуз/аспирантура, вне аудитории 8–11 классов: порогом не публикуем.
-    if (action === 'approve') return confidence >= threshold && (row.grade_min ?? 0) < 12;
+    // Не публикуем порогом записи вне целевой аудитории (только для учителей / аспирантура).
+    if (action === 'approve') return confidence >= threshold && isAudienceForSchool(row.grade_min, row.title);
     return confidence < threshold;
   });
 
@@ -468,7 +621,7 @@ export async function remoteRecalibrateDrafts(
   let changed = 0;
   const nowDate = new Date();
   const nowIso = nowDate.toISOString();
-  const isOffAudience = (row: OpportunityRow) => (row.grade_min ?? 0) >= 12;
+  const isOffAudience = (row: OpportunityRow) => !isAudienceForSchool(row.grade_min, row.title);
   const expiredRows = rows.filter(
     (row) => row.status === 'draft' && isExpired(row.deadline ?? null, nowDate)
   );

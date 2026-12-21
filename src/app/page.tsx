@@ -1,15 +1,9 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import HeroSection from '@/components/home/HeroSection';
-import FeaturesSection from '@/components/home/FeaturesSection';
-import CTASection from '@/components/home/CTASection';
-
-export default function HomePage() {
-  return (
-    <div>
-      <HeroSection />
-      <FeaturesSection />
-      <CTASection />
-    </div>
-  );
+/**
+ * Корневой маршрут вне `[locale]`: middleware next-intl сам определяет язык и
+ * перенаправляет на /ru, /en или /kz. Этот fallback нужен для статической сборки.
+ */
+export default function RootPage() {
+  redirect('/ru');
 }

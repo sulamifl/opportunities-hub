@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/discovery/auth';
+import { requireDiscoveryAdmin } from '@/lib/user/server';
 import { recalibrateDrafts } from '@/lib/discovery/store';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
  * POST { "status": "draft" } — необязательно, иначе пересчитываются все.
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request);
+  const denied = await requireDiscoveryAdmin(request);
   if (denied) return denied;
 
   let body: { status?: string } = {};

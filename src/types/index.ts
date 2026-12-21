@@ -1,18 +1,21 @@
 export interface Profile {
   id: string;
-  email: string;
+  email?: string;
   full_name?: string;
   grade?: number;
+  age?: number;
+  education_level?: string;
+  course_year?: number;
   interests: string[];
   goals: string[];
   country?: string;
-  language: string;
-  is_admin: boolean;
+  country_of_residence?: string;
   citizenship?: string;
   languages?: string[];
-  country_of_residence?: string;
-  created_at: string;
-  updated_at: string;
+  language: string;
+  is_admin?: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ApplicationTrackerEntry {
@@ -56,6 +59,8 @@ export interface AppNotification {
   link?: string;
   is_read: boolean;
   created_at: string;
+  opportunity_title?: string;
+  deadline?: string;
 }
 
 export interface DiscoveryRunRecord {
@@ -84,6 +89,9 @@ export interface Category {
   created_at: string;
 }
 
+export type OpportunityType = 'olympiad' | 'hackathon' | 'scholarship' | 'program' | 'course' | 'contest' | 'other';
+export type CostType = 'free' | 'paid' | 'partial' | 'unknown';
+
 export interface Opportunity {
   id: string;
   title: string;
@@ -91,16 +99,42 @@ export interface Opportunity {
   category_id?: string;
   category: string;
   format: 'online' | 'offline' | 'hybrid';
-  grade_min?: number;
-  grade_max?: number;
-  deadline?: string;
+  grade_min?: number | null;
+  grade_max?: number | null;
+  deadline?: string | null;
   requirements: string[];
   benefits: string[];
   link?: string;
-  image_url?: string;
+  source_url?: string | null;
+  image_url?: string | null;
   is_featured: boolean;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+  // Extended discovery/pipeline fields (all optional — старые записи их не имеют)
+  opportunity_type?: OpportunityType;
+  organizer?: string | null;
+  country?: string | null;
+  age_min?: number | null;
+  age_max?: number | null;
+  cost_type?: CostType;
+  citizenship?: string[];
+  allowed_countries?: string[];
+  international?: boolean;
+  documents?: string[];
+  tags?: string[];
+  language?: string;
+  confidence?: number | null;
+  raw_excerpt?: string | null;
+  title_en?: string | null;
+  title_ru?: string | null;
+  title_kz?: string | null;
+  description_en?: string | null;
+  description_ru?: string | null;
+  description_kz?: string | null;
+  translation_status?: string;
+  last_checked_at?: string | null;
+  status?: string;
+  source?: string;
 }
 
 export interface Course {

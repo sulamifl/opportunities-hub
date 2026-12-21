@@ -1,26 +1,17 @@
 import { NextResponse } from 'next/server';
 import { hasAI } from '@/lib/ai/qwen';
+import { requireCron } from '@/lib/discovery/auth';
 import { refreshCatalogDeadlines, runDiscovery } from '@/lib/discovery/run';
 import { draftStats, expirePublishedInCatalog } from '@/lib/discovery/store';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-function isAuthorized(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // локальный режим без секрета
-
-  const header = request.headers.get('authorization');
-  if (header === `Bearer ${secret}`) return true;
-
-  const url = new URL(request.url);
-  return url.searchParams.get('secret') === secret;
-}
-
 async function handle(request: Request) {
-  if (!isAuthorized(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  // Без CRON_SECRET в production — 503, с неверным секретом — 401.
+  // Иначе любой желающий мог бы запускать тяжёлый сбор без авторизации.
+  const denied = requireCron(request);
+  if (denied) return denied;
 
   // При отсутствии QWEN_API_KEY/OPENAI_API_KEY используется детерминированное
   // правило-based извлечение (см. src/lib/discovery/extract.ts).

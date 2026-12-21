@@ -84,9 +84,12 @@ export function requireCron(request: Request): NextResponse | null {
     }
     return null;
   }
-  const provided = request.headers.get('authorization')?.slice(7).trim() ??
-                   request.headers.get('x-cron-secret') ??
-                   new URL(request.url).searchParams.get('secret');
+  const auth = request.headers.get('authorization') ?? '';
+  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+  const provided =
+    bearer ||
+    (request.headers.get('x-cron-secret') ?? '').trim() ||
+    (new URL(request.url).searchParams.get('secret') ?? '').trim();
   if (provided && sameToken(provided, expected)) return null;
   return NextResponse.json({ error: 'Invalid cron secret' }, { status: 401 });
 }
