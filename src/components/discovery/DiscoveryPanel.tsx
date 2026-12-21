@@ -818,7 +818,7 @@ export default function DiscoveryPanel() {
         </div>
 
         {!aiConfigured && (
-          <div className="glass p-3 mb-4 text-[13px]" style={{ color: '#e8b48a' }}>
+          <div className="glass p-3 mb-4 text-[13px]" style={{ color: 'var(--warning)' }}>
             LLM не настроен (QWEN_API_KEY / OPENAI_API_KEY). Конвейер работает в детерминированном режиме:
             извлечение по правилам, без перевода. Данные не выдумываются.
           </div>
@@ -970,7 +970,7 @@ export default function DiscoveryPanel() {
                 onClick={() => runBatch('approve')}
                 disabled={batchBusy !== null || stats?.draft === 0}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
-                style={{ background: 'rgba(99,179,136,0.15)', color: '#63b388' }}
+                style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
               >
                 {batchBusy === 'approve' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListChecks className="w-3.5 h-3.5" />}
                 Опубликовать всё ≥ порога
@@ -981,7 +981,7 @@ export default function DiscoveryPanel() {
                 onClick={() => runBatch('reject')}
                 disabled={batchBusy !== null || stats?.draft === 0}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
-                style={{ background: 'rgba(224,160,160,0.12)', color: '#e0a0a0' }}
+                style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
               >
                 {batchBusy === 'reject' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
                 Отклонить всё &lt; порога
@@ -1014,7 +1014,7 @@ export default function DiscoveryPanel() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(201,169,110,0.15)', color: 'var(--accent)' }}>
+                            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                               {draft.category}
                             </span>
                             <span className="text-[11px]" style={{ color: 'var(--muted)' }}>{draft.format}</span>
@@ -1025,22 +1025,22 @@ export default function DiscoveryPanel() {
                               <span className="text-[11px]" style={{ color: 'var(--muted)' }}>дедлайн {draft.deadline}</span>
                             )}
                             {isPast(draft.deadline) && (
-                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(224,160,160,0.15)', color: '#e0a0a0' }}>
+                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
                                 просрочено
                               </span>
                             )}
                             {(draft.validationIssues?.length ?? 0) > 0 && (
-                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(232,180,138,0.15)', color: '#e8b48a' }} title={draft.validationIssues!.join('; ')}>
+                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }} title={draft.validationIssues!.join('; ')}>
                                 замечания: {draft.validationIssues!.length}
                               </span>
                             )}
                             {draft.translationStatus === 'failed' && (
-                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(232,180,138,0.15)', color: '#e8b48a' }}>
+                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
                                 перевод не удался
                               </span>
                             )}
                             {draft.international && (
-                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(130,160,220,0.16)', color: '#8aa4dc' }}>
+                              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
                                 международная
                               </span>
                             )}
@@ -1049,10 +1049,10 @@ export default function DiscoveryPanel() {
                               style={{
                                 color:
                                   draft.confidence >= 0.6
-                                    ? '#63b388'
+                                    ? 'var(--success)'
                                     : draft.confidence >= 0.4
                                       ? 'var(--accent)'
-                                      : '#e0a0a0',
+                                      : 'var(--danger)',
                               }}
                             >
                               уверенность {Math.round(draft.confidence * 100)}%
@@ -1077,7 +1077,7 @@ export default function DiscoveryPanel() {
                                 </a>
                               </div>
                               {(draft.validationIssues?.length ?? 0) > 0 && (
-                                <p className="text-[11px] mt-1" style={{ color: '#e8b48a' }}>
+                                <p className="text-[11px] mt-1" style={{ color: 'var(--warning)' }}>
                                   {draft.validationIssues!.slice(0, 3).join(' · ')}
                                 </p>
                               )}
@@ -1102,7 +1102,7 @@ export default function DiscoveryPanel() {
                                 onClick={() => review(draft.id, 'approve')}
                                 disabled={busyId === draft.id}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium disabled:opacity-50 cursor-pointer"
-                                style={{ background: 'rgba(99,179,136,0.15)', color: '#63b388' }}
+                                style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 Опубликовать
@@ -1112,7 +1112,7 @@ export default function DiscoveryPanel() {
                                 onClick={() => review(draft.id, 'reject')}
                                 disabled={busyId === draft.id}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium disabled:opacity-50 cursor-pointer"
-                                style={{ background: 'rgba(224,160,160,0.12)', color: '#e0a0a0' }}
+                                style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
                               >
                                 <X className="w-3.5 h-3.5" />
                                 Отклонить
@@ -1411,8 +1411,8 @@ export default function DiscoveryPanel() {
                           <span
                             className="px-2 py-0.5 rounded-full text-[11px] font-medium"
                             style={{
-                              background: source.enabled ? 'rgba(99,179,136,0.15)' : 'var(--surface)',
-                              color: source.enabled ? '#63b388' : 'var(--muted)',
+                              background: source.enabled ? 'var(--success-soft)' : 'var(--surface)',
+                              color: source.enabled ? 'var(--success)' : 'var(--muted)',
                             }}
                           >
                             {source.enabled ? 'включён' : 'выключен'}
@@ -1420,7 +1420,7 @@ export default function DiscoveryPanel() {
                           {health?.lastStatus && (
                             <div
                               className="text-[11px] mt-1"
-                              style={{ color: health.lastStatus === 'error' ? '#e0a0a0' : health.lastStatus === 'ok' ? '#63b388' : 'var(--muted)' }}
+                              style={{ color: health.lastStatus === 'error' ? 'var(--danger)' : health.lastStatus === 'ok' ? 'var(--success)' : 'var(--muted)' }}
                               title={health.lastError ?? undefined}
                             >
                               {health.lastStatus === 'error' ? 'ошибка сбора' : health.lastStatus === 'empty' ? 'ничего не найдено' : 'успешно'}
@@ -1458,7 +1458,7 @@ export default function DiscoveryPanel() {
                                 onClick={() => removeSource(source)}
                                 disabled={sourceBusy}
                                 className="w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
-                                style={{ background: 'rgba(224,160,160,0.12)', color: '#e0a0a0' }}
+                                style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
                                 aria-label="Удалить"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1504,12 +1504,12 @@ export default function DiscoveryPanel() {
                           <td className="p-2">{run.trigger}</td>
                           <td className="p-2">{run.sourcesUsed}</td>
                           <td className="p-2">{run.collected}</td>
-                          <td className="p-2" style={{ color: '#63b388' }}>{run.added}</td>
+                          <td className="p-2" style={{ color: 'var(--success)' }}>{run.added}</td>
                           <td className="p-2">{run.skipped}</td>
                           <td className="p-2">
                             {run.rejected + (run.expired ?? 0) + (run.offTarget ?? 0) + (run.invalid ?? 0)}
                           </td>
-                          <td className="p-2" style={{ color: run.errors.length > 0 ? '#e0a0a0' : 'var(--muted)' }}>
+                          <td className="p-2" style={{ color: run.errors.length > 0 ? 'var(--danger)' : 'var(--muted)' }}>
                             {run.errors.length}
                           </td>
                         </tr>
@@ -1530,8 +1530,8 @@ export default function DiscoveryPanel() {
                 ) : (
                   <ul className="space-y-2">
                     {errorSources.map((source) => (
-                      <li key={source.id} className="text-[12px] rounded-lg p-2.5" style={{ background: 'rgba(224,160,160,0.10)', border: '1px solid rgba(224,160,160,0.25)' }}>
-                        <div className="font-semibold" style={{ color: '#e0a0a0' }}>{source.name}</div>
+                      <li key={source.id} className="text-[12px] rounded-lg p-2.5" style={{ background: 'var(--danger-soft)', border: '1px solid color-mix(in srgb, var(--danger) 35%, transparent)' }}>
+                        <div className="font-semibold" style={{ color: 'var(--danger)' }}>{source.name}</div>
                         <div style={{ color: 'var(--fg-dim)' }}>{source.health?.lastError ?? 'ошибка сбора'}</div>
                         <div className="text-[11px] mt-0.5" style={{ color: 'var(--muted)' }}>{formatDate(source.health?.lastRunAt)}</div>
                       </li>

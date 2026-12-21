@@ -135,12 +135,12 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
       <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
-            <Sparkles className="w-4 h-4" style={{ color: '#0a0a0f' }} />
+            <Sparkles className="w-4 h-4" style={{ color: 'var(--on-accent)' }} />
           </div>
           <div>
             <div className="font-semibold text-[14px]" style={{ color: 'var(--fg)' }}>Jarvis AI Mentor</div>
             <div className="text-[11px] flex items-center gap-1" style={{ color: 'var(--muted)' }}>
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#63b388' }} />
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--success)' }} />
               Online
             </div>
           </div>
@@ -168,7 +168,7 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
             <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5"
               style={{ background: msg.role === 'user' ? 'var(--accent)' : 'var(--surface)' }}
             >
-              {msg.role === 'user' ? <User className="w-3.5 h-3.5" style={{ color: '#0a0a0f' }} /> : <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />}
+              {msg.role === 'user' ? <User className="w-3.5 h-3.5" style={{ color: 'var(--on-accent)' }} /> : <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />}
             </div>
             <div
               className={`max-w-[78%] px-4 py-2.5 text-[14px] leading-relaxed ${msg.role === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}`}
@@ -230,7 +230,7 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
             onClick={sendMessage}
             disabled={!input.trim() || loading}
             className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all active-press"
-            style={{ background: 'var(--accent)', color: '#0a0a0f', opacity: !input.trim() || loading ? 0.5 : 1 }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', opacity: !input.trim() || loading ? 0.5 : 1 }}
           >
             <Send className="w-4 h-4" />
           </button>
@@ -238,7 +238,7 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
             onClick={handleVoice}
             className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all active-press"
             style={{
-              background: isRecording ? '#dc7864' : 'var(--bg)',
+              background: isRecording ? 'var(--danger)' : 'var(--bg)',
               color: isRecording ? '#fff' : 'var(--fg-dim)',
               border: '1px solid var(--border)'
             }}
@@ -248,7 +248,7 @@ export default function AssistantPanel({ isOpen, onClose }: Props) {
           </button>
         </div>
         {isRecording && (
-          <p className="text-[11px] text-center mt-2 animate-pulse" style={{ color: '#dc7864' }}>Recording... Speak now</p>
+          <p className="text-[11px] text-center mt-2 animate-pulse" style={{ color: 'var(--danger)' }}>Recording... Speak now</p>
         )}
       </div>
     </div>

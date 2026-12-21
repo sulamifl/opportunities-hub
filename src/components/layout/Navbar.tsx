@@ -33,6 +33,8 @@ export default function Navbar() {
     { href: '/discovery', label: t('discovery') },
   ];
 
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
   const openAuth = (mode: 'login' | 'register') => {
     setAuthMode(mode);
     setAuthModalOpen(true);
@@ -69,7 +71,7 @@ export default function Navbar() {
           className={`${compact ? 'px-2 py-1 text-[11px]' : 'px-2 py-1 text-[11px] sm:text-[12px]'} rounded-full font-semibold cursor-pointer transition-all`}
           style={{
             background: locale === item.code ? 'var(--accent)' : 'transparent',
-            color: locale === item.code ? '#0a0a0f' : 'var(--fg-dim)',
+            color: locale === item.code ? 'var(--on-accent)' : 'var(--fg-dim)',
           }}
           aria-label={`${t('language')}: ${item.label}`}
         >
@@ -81,25 +83,23 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="fixed top-0 left-0 right-0 z-[100] h-[72px] flex items-center justify-between px-4 sm:px-6 lg:px-10"
-        style={{ background: 'var(--surface)', backdropFilter: 'blur(18px)', borderBottom: '1px solid var(--border)' }}
-      >
+      <nav className="fixed top-0 left-0 right-0 z-[100] h-[72px] flex items-center justify-between px-4 sm:px-6 lg:px-10 nav-shell">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 no-underline shrink-0">
           <img src="/images/logo-icon.svg" alt="Opp Hub" className="w-8 h-8 sm:w-9 sm:h-9" />
-          <span className="font-display text-[17px] sm:text-[22px] font-bold tracking-tight" style={{ color: 'var(--fg)' }}>
+          <span className="font-display text-[18px] sm:text-[23px] font-black tracking-tight gradient-text">
             Opp Hub
           </span>
         </Link>
 
         {/* Desktop Nav */}
-        <div className="hidden md:flex items-center gap-0.5">
+        <div className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="px-3 py-2 rounded-[20px] text-[14px] font-medium no-underline transition-all hover:bg-[var(--surface-hover)]"
-              style={{ color: 'var(--fg-dim)' }}
+              className={`nav-link ${isActive(link.href) ? 'nav-link-active' : ''}`}
+              aria-current={isActive(link.href) ? 'page' : undefined}
             >
               {link.label}
             </Link>
@@ -107,7 +107,7 @@ export default function Navbar() {
           {isAdmin && (
             <Link
               href="/admin"
-              className="px-3 py-2 rounded-[20px] text-[14px] font-medium no-underline transition-all"
+              className="nav-link"
               style={{ color: 'var(--accent)' }}
             >
               {t('admin')}
@@ -131,7 +131,7 @@ export default function Navbar() {
               >
                 <Bell className="w-4 h-4" />
                 {unread > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center" style={{ background: 'var(--accent)', color: '#0a0a0f' }}>
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
                     {unread > 9 ? '9+' : unread}
                   </span>
                 )}
@@ -171,8 +171,7 @@ export default function Navbar() {
               </button>
               <button
                 onClick={() => openAuth('register')}
-                className="px-3 sm:px-4 py-2 rounded-[20px] text-[12px] sm:text-[14px] font-semibold cursor-pointer transition-all"
-                style={{ background: 'var(--accent)', color: '#0a0a0f', boxShadow: '0 0 30px var(--accent-glow)' }}
+                className="nav-cta px-3 sm:px-5"
               >
                 {t('getStarted')}
               </button>
@@ -240,8 +239,8 @@ export default function Navbar() {
                 </button>
                 <button
                   onClick={() => { setMobileMenuOpen(false); openAuth('register'); }}
-                  className="w-full py-3 rounded-[20px] text-[15px] font-semibold cursor-pointer"
-                  style={{ background: 'var(--accent)', color: '#0a0a0f' }}
+                  className="w-full py-3 rounded-[20px] text-[15px] font-extrabold cursor-pointer"
+                  style={{ background: 'var(--accent-grad)', color: 'var(--on-accent)' }}
                 >
                   {t('getStarted')}
                 </button>

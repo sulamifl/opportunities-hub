@@ -2,22 +2,31 @@
 
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { ArrowRight, Compass, Rocket } from 'lucide-react';
 
 export default function CTASection() {
   const t = useTranslations('home');
   return (
-    <section className="px-4 sm:px-6 py-12 sm:py-[60px] pb-20 sm:pb-[100px]" style={{ background: 'var(--bg)' }}>
-      <div className="glass glass-xl max-w-[600px] mx-auto p-6 sm:p-10 text-center">
-        <h3 className="font-display text-[clamp(1.5rem,5vw,2rem)] font-bold mb-3" style={{ color: 'var(--fg)' }}>{t('cta.title')}</h3>
-        <p className="text-[14px] sm:text-[16px] mb-5 sm:mb-6" style={{ color: 'var(--fg-dim)' }}>
+    <section className="px-4 sm:px-6 pb-16 sm:pb-24 pt-2" data-reveal>
+      <div className="cta-band max-w-[1060px] mx-auto">
+        <div className="text-[44px] leading-none mb-4 select-none" aria-hidden="true">🚀</div>
+        <h3 className="font-display text-[clamp(1.7rem,4.6vw,2.7rem)] font-black mb-3" style={{ color: '#ffffff' }}>
+          {t('cta.title')}
+        </h3>
+        <p className="text-[15px] sm:text-[17px] leading-relaxed max-w-[560px] mx-auto mb-7" style={{ color: '#dbeafe' }}>
           {t('cta.description')}
         </p>
-        <Link
-          href="/onboarding"
-          className="btn-gold inline-flex items-center justify-center gap-2 w-full sm:w-auto"
-        >
-          {t('cta.button')} →
-        </Link>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+          <Link href="/onboarding" className="btn-light w-full sm:w-auto">
+            <Rocket className="w-4 h-4" />
+            {t('cta.button')}
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+          <Link href="/opportunities" className="btn-ghost-light w-full sm:w-auto">
+            <Compass className="w-4 h-4" />
+            {t('cta.secondary')}
+          </Link>
+        </div>
       </div>
     </section>
   );

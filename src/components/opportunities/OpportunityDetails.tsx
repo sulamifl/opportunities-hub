@@ -151,22 +151,22 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
           <ArrowLeft className="w-4 h-4" /> {t('backToCatalog')}
         </Link>
 
-        <div className="glass glass-xl p-5 sm:p-8 mb-5" style={{ borderRadius: 'var(--radius-lg)' }}>
+        <div className="glass glass-xl p-5 sm:p-8 mb-5" style={{ borderRadius: 'var(--radius-lg)' }} data-reveal>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <span className="badge-gold text-[12px]">{typeLabel}</span>
-            <span className="badge-blue text-[12px]">{formatLabel}</span>
+            <span className="badge-violet text-[12px]">{formatLabel}</span>
             {opportunity.category && (
               <span className="text-[12px] px-2.5 py-1 rounded-full" style={{ background: 'var(--surface)', color: 'var(--fg-dim)', border: '1px solid var(--border)' }}>
                 {opportunity.category}
               </span>
             )}
             {opportunity.international && (
-              <span className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1 rounded-full" style={{ background: 'rgba(130,160,220,0.15)', color: 'var(--fg)' }}>
+              <span className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1 rounded-full" style={{ background: 'var(--info-soft)', color: 'var(--fg)' }}>
                 <Globe2 className="w-3.5 h-3.5" /> {t('international')}
               </span>
             )}
             {opportunity.is_featured && (
-              <span className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1 rounded-full" style={{ background: 'rgba(99,179,136,0.15)', color: 'var(--fg)' }}>
+              <span className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1 rounded-full" style={{ background: 'var(--success-soft)', color: 'var(--fg)' }}>
                 <CheckCircle2 className="w-3.5 h-3.5" /> {t('source')}: {opportunity.source ?? 'Opp Hub'}
               </span>
             )}
@@ -183,7 +183,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
             {opportunity.country && (
               <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4" />{opportunity.country}</span>
             )}
-            <span className="inline-flex items-center gap-1.5" style={{ color: expired ? '#e07a7a' : days !== null && days <= 7 ? 'var(--accent)' : undefined }}>
+            <span className="inline-flex items-center gap-1.5" style={{ color: expired ? 'var(--danger)' : days !== null && days <= 7 ? 'var(--accent)' : undefined }}>
               <Calendar className="w-4 h-4" />
               {t('deadline')}: {formatDate(opportunity.deadline, locale)}
               {opportunity.deadline && !expired && days !== null && (
@@ -194,7 +194,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
           </div>
 
           {expired && (
-            <div className="mb-4 flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius-sm)]" style={{ background: 'rgba(224,122,122,0.12)', color: '#e07a7a' }}>
+            <div className="mb-4 flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius-sm)]" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
               <AlertCircle className="w-4 h-4" /> {t('expiredNotice')}
             </div>
           )}
@@ -216,7 +216,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
               className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[var(--radius-sm)] font-semibold text-[14px] cursor-pointer transition-all"
               style={{
                 background: saved ? 'var(--accent)' : 'var(--surface)',
-                color: saved ? '#0a0a0f' : 'var(--fg)',
+                color: saved ? 'var(--on-accent)' : 'var(--fg)',
                 border: saved ? 'none' : '1px solid var(--border)',
               }}
             >
@@ -229,7 +229,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
         <div className="grid gap-5 lg:grid-cols-[1fr_320px] items-start">
           {/* Main content */}
           <div className="flex flex-col gap-5">
-            <section className="glass p-5 sm:p-6" style={{ borderRadius: 'var(--radius-lg)' }}>
+            <section className="glass p-5 sm:p-6" style={{ borderRadius: 'var(--radius-lg)' }} data-reveal>
               <h2 className="font-bold text-[18px] mb-3" style={{ color: 'var(--fg)' }}>{t('about')}</h2>
               <p className="text-[14px] sm:text-[15px] leading-relaxed whitespace-pre-line" style={{ color: 'var(--fg-dim)' }}>
                 {localized.description}
@@ -281,7 +281,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
             </section>
 
             {/* Application tracker */}
-            <section className="glass p-5 sm:p-6" style={{ borderRadius: 'var(--radius-lg)' }} id="tracker">
+            <section className="glass p-5 sm:p-6" style={{ borderRadius: 'var(--radius-lg)' }} id="tracker" data-reveal>
               <h2 className="font-bold text-[18px] mb-1" style={{ color: 'var(--fg)' }}>{tt('title')}</h2>
               <p className="text-[13px] mb-4" style={{ color: 'var(--fg-dim)' }}>{tt('subtitle')}</p>
 
@@ -303,7 +303,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
                           className="px-3.5 py-2 rounded-full text-[13px] font-medium cursor-pointer transition-all disabled:opacity-60"
                           style={{
                             background: active ? 'var(--accent)' : 'var(--surface)',
-                            color: active ? '#0a0a0f' : 'var(--fg-dim)',
+                            color: active ? 'var(--on-accent)' : 'var(--fg-dim)',
                             border: active ? 'none' : '1px solid var(--border)',
                           }}
                         >
@@ -313,7 +313,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
                     })}
                   </div>
 
-                  <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }} htmlFor="tracker-notes">
+                  <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }} htmlFor="tracker-notes">
                     {tt('notes')}
                   </label>
                   <textarea
@@ -345,8 +345,8 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
                         {tt('remove')}
                       </button>
                     )}
-                    {notesSaved && <span className="text-[13px]" style={{ color: '#63b388' }}>{tt('saved')}</span>}
-                    {error && <span className="text-[13px]" style={{ color: '#e07a7a' }}>{error}</span>}
+                    {notesSaved && <span className="text-[13px]" style={{ color: 'var(--success)' }}>{tt('saved')}</span>}
+                    {error && <span className="text-[13px]" style={{ color: 'var(--danger)' }}>{error}</span>}
                   </div>
                 </div>
               )}
@@ -354,7 +354,7 @@ export default function OpportunityDetails({ opportunity, locale }: Props) {
           </div>
 
           {/* Sidebar meta */}
-          <aside className="glass p-5 sm:p-6 flex flex-col gap-3.5" style={{ borderRadius: 'var(--radius-lg)' }}>
+          <aside className="glass p-5 sm:p-6 flex flex-col gap-3.5" style={{ borderRadius: 'var(--radius-lg)' }} data-reveal>
             <h2 className="font-bold text-[16px]" style={{ color: 'var(--fg)' }}>{t('detailsTitle')}</h2>
             <MetaRow icon={<Wallet className="w-4 h-4" />} label={t('costLabel')} value={costLabel} />
             <MetaRow icon={<Globe2 className="w-4 h-4" />} label={t('language')} value={(opportunity.language ?? '—').toUpperCase()} />

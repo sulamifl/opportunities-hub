@@ -129,19 +129,19 @@ export default function ProfilePage() {
         <form onSubmit={handleSubmit} className="glass p-5 sm:p-7 flex flex-col gap-6" style={{ borderRadius: 'var(--radius-lg)' }}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className={labelClass} htmlFor="profile-name" style={{ color: 'var(--fg-secondary)' }}>{t('fullName')}</label>
+              <label className={labelClass} htmlFor="profile-name" style={{ color: 'var(--fg-dim)' }}>{t('fullName')}</label>
               <input id="profile-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={fieldClass} maxLength={120} />
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-age" style={{ color: 'var(--fg-secondary)' }}>{t('age')}</label>
+              <label className={labelClass} htmlFor="profile-age" style={{ color: 'var(--fg-dim)' }}>{t('age')}</label>
               <input id="profile-age" type="number" min={10} max={99} value={age} onChange={(e) => setAge(e.target.value)} className={fieldClass} placeholder="14–22" />
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-grade" style={{ color: 'var(--fg-secondary)' }}>{t('grade')}</label>
+              <label className={labelClass} htmlFor="profile-grade" style={{ color: 'var(--fg-dim)' }}>{t('grade')}</label>
               <input id="profile-grade" type="number" min={1} max={12} value={grade} onChange={(e) => setGrade(e.target.value)} className={fieldClass} placeholder="1–12" />
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-edu" style={{ color: 'var(--fg-secondary)' }}>{t('educationLevel')}</label>
+              <label className={labelClass} htmlFor="profile-edu" style={{ color: 'var(--fg-dim)' }}>{t('educationLevel')}</label>
               <select id="profile-edu" value={educationLevel} onChange={(e) => setEducationLevel(e.target.value)} className={fieldClass} style={{ background: 'var(--surface)', color: 'var(--fg)' }}>
                 <option value="">—</option>
                 {EDUCATION_LEVELS.map((level) => (
@@ -150,19 +150,19 @@ export default function ProfilePage() {
               </select>
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-course" style={{ color: 'var(--fg-secondary)' }}>{t('courseYear')}</label>
+              <label className={labelClass} htmlFor="profile-course" style={{ color: 'var(--fg-dim)' }}>{t('courseYear')}</label>
               <input id="profile-course" type="number" min={1} max={8} value={courseYear} onChange={(e) => setCourseYear(e.target.value)} className={fieldClass} placeholder="1–6" />
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-country" style={{ color: 'var(--fg-secondary)' }}>{t('country')}</label>
+              <label className={labelClass} htmlFor="profile-country" style={{ color: 'var(--fg-dim)' }}>{t('country')}</label>
               <input id="profile-country" type="text" value={country} onChange={(e) => setCountry(e.target.value)} className={fieldClass} placeholder="Kazakhstan" maxLength={80} />
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-citizenship" style={{ color: 'var(--fg-secondary)' }}>{t('citizenship')}</label>
+              <label className={labelClass} htmlFor="profile-citizenship" style={{ color: 'var(--fg-dim)' }}>{t('citizenship')}</label>
               <input id="profile-citizenship" type="text" value={citizenship} onChange={(e) => setCitizenship(e.target.value)} className={fieldClass} placeholder="Kazakhstan" maxLength={80} />
             </div>
             <div>
-              <label className={labelClass} htmlFor="profile-language" style={{ color: 'var(--fg-secondary)' }}>{t('language')}</label>
+              <label className={labelClass} htmlFor="profile-language" style={{ color: 'var(--fg-dim)' }}>{t('language')}</label>
               <select id="profile-language" value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} className={fieldClass} style={{ background: 'var(--surface)', color: 'var(--fg)' }}>
                 {LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>{lang.flag} {lang.name}</option>
@@ -172,7 +172,7 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <div className="text-[13px] font-semibold mb-2" style={{ color: 'var(--fg-secondary)' }}>{t('languages')}</div>
+            <div className="text-[13px] font-semibold mb-2" style={{ color: 'var(--fg-dim)' }}>{t('languages')}</div>
             <div className="flex flex-wrap gap-2">
               {LANGUAGES.map((lang) => {
                 const active = languages.includes(lang.code);
@@ -184,7 +184,7 @@ export default function ProfilePage() {
                     className="px-4 py-2 rounded-full text-[13px] font-medium cursor-pointer transition-all"
                     style={{
                       background: active ? 'var(--accent)' : 'var(--surface)',
-                      color: active ? '#0a0a0f' : 'var(--fg-dim)',
+                      color: active ? 'var(--on-accent)' : 'var(--fg-dim)',
                       border: active ? 'none' : '1px solid var(--border)',
                     }}
                   >
@@ -196,7 +196,7 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <div className="text-[13px] font-semibold mb-1" style={{ color: 'var(--fg-secondary)' }}>{t('interests')}</div>
+            <div className="text-[13px] font-semibold mb-1" style={{ color: 'var(--fg-dim)' }}>{t('interests')}</div>
             <div className="text-[12px] mb-2" style={{ color: 'var(--muted)' }}>{t('selectHint')}</div>
             <div className="flex flex-wrap gap-2">
               {INTERESTS.map((interest) => {
@@ -209,7 +209,7 @@ export default function ProfilePage() {
                     className="px-3.5 py-1.5 rounded-full text-[12px] font-medium cursor-pointer transition-all"
                     style={{
                       background: active ? 'var(--accent)' : 'var(--surface)',
-                      color: active ? '#0a0a0f' : 'var(--fg-dim)',
+                      color: active ? 'var(--on-accent)' : 'var(--fg-dim)',
                       border: active ? 'none' : '1px solid var(--border)',
                     }}
                   >
@@ -221,7 +221,7 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <div className="text-[13px] font-semibold mb-2" style={{ color: 'var(--fg-secondary)' }}>{t('goals')}</div>
+            <div className="text-[13px] font-semibold mb-2" style={{ color: 'var(--fg-dim)' }}>{t('goals')}</div>
             <div className="flex flex-wrap gap-2">
               {GOALS.map((goal) => {
                 const active = goals.includes(goal);
@@ -233,7 +233,7 @@ export default function ProfilePage() {
                     className="px-3.5 py-1.5 rounded-full text-[12px] font-medium cursor-pointer transition-all"
                     style={{
                       background: active ? 'var(--accent)' : 'var(--surface)',
-                      color: active ? '#0a0a0f' : 'var(--fg-dim)',
+                      color: active ? 'var(--on-accent)' : 'var(--fg-dim)',
                       border: active ? 'none' : '1px solid var(--border)',
                     }}
                   >
@@ -249,8 +249,8 @@ export default function ProfilePage() {
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               {saving ? t('saving') : t('save')}
             </button>
-            {status === 'saved' && <span className="text-[13px] font-medium" style={{ color: '#63b388' }}>{t('saved')}</span>}
-            {status === 'error' && <span className="text-[13px] font-medium" style={{ color: '#e0a0a0' }}>{errorMessage || t('error')}</span>}
+            {status === 'saved' && <span className="text-[13px] font-medium" style={{ color: 'var(--success)' }}>{t('saved')}</span>}
+            {status === 'error' && <span className="text-[13px] font-medium" style={{ color: 'var(--danger)' }}>{errorMessage || t('error')}</span>}
           </div>
         </form>
       </div>

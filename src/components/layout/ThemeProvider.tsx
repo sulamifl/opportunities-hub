@@ -10,18 +10,19 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: 'dark',
+  theme: 'light',
   toggleTheme: () => {},
 });
 
 function getSavedTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
-    const saved = localStorage.getItem('theme') as Theme | null;
-    return saved === 'light' ? 'light' : 'dark';
-  } catch (e) {
-    return 'dark';
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // localStorage may be unavailable (private mode, SSR) — fall back to light
   }
+  return 'light';
 }
 
 export function useTheme() {

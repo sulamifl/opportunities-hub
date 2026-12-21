@@ -17,7 +17,7 @@ export default function Certificate({ courseName, studentName, completionDate, c
       
       <div className="relative z-10">
         <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5"
-          style={{ background: 'rgba(201,169,110,0.18)', border: '2px solid var(--accent)' }}>
+          style={{ background: 'var(--accent-soft)', border: '2px solid var(--accent)' }}>
           <Award className="w-10 h-10" style={{ color: 'var(--accent)' }} />
         </div>
         

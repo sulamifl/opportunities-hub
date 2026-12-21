@@ -8,6 +8,7 @@ import ThemeProvider from '@/components/layout/ThemeProvider';
 import VoiceAssistant from '@/components/ai-assistant/VoiceAssistant';
 import Footer from '@/components/layout/Footer';
 import ToastContainer from '@/components/layout/Toast';
+import ScrollEffects from '@/components/layout/ScrollEffects';
 import '@/app/globals.css';
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#0a0a0f',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f3f7ff' },
+    { media: '(prefers-color-scheme: dark)', color: '#070c1e' },
+  ],
 };
 
 export default async function LocaleLayout({
@@ -40,6 +44,7 @@ export default async function LocaleLayout({
     <>
       <ThemeProvider>
         <NextIntlClientProvider messages={messages}>
+          <ScrollEffects />
           <Navbar />
           <main className="min-h-screen">
             {children}

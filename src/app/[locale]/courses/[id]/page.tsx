@@ -107,7 +107,7 @@ export default function CourseDetailPage() {
 
             {!isEnrolled(courseId) ? (
               <div className="glass glass-xl p-6 sm:p-8 text-center" style={{ borderRadius: 'var(--radius-lg)' }}>
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'rgba(201,169,110,0.15)' }}>
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'var(--accent-soft)' }}>
                   <Lock className="w-6 h-6 sm:w-7 sm:h-7" style={{ color: 'var(--accent)' }} />
                 </div>
                 <h3 className="font-bold text-[18px] sm:text-[20px] mb-2" style={{ color: 'var(--fg)' }}>Enroll to access lessons</h3>
@@ -144,15 +144,15 @@ export default function CourseDetailPage() {
               <div className="glass p-4 sm:p-5" style={{ borderRadius: 'var(--radius-lg)' }}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[13px] sm:text-[14px] font-semibold" style={{ color: 'var(--fg)' }}>Course Progress</span>
-                  <span className="font-bold" style={{ color: enrollment.progress_percent === 100 ? '#63b388' : 'var(--accent)' }}>
+                  <span className="font-bold" style={{ color: enrollment.progress_percent === 100 ? 'var(--success)' : 'var(--accent)' }}>
                     {enrollment.progress_percent}%
                   </span>
                 </div>
                 <div className="progress-bar">
-                  <div className="progress-fill" style={{ width: `${enrollment.progress_percent}%`, background: enrollment.progress_percent === 100 ? '#63b388' : '' }} />
+                  <div className="progress-fill" style={{ width: `${enrollment.progress_percent}%`, background: enrollment.progress_percent === 100 ? 'var(--success)' : '' }} />
                 </div>
                 {enrollment.progress_percent === 100 && (
-                  <div className="flex items-center gap-2 mt-3 text-[13px]" style={{ color: '#63b388' }}>
+                  <div className="flex items-center gap-2 mt-3 text-[13px]" style={{ color: 'var(--success)' }}>
                     <Trophy className="w-4 h-4" /> Course completed!
                   </div>
                 )}
@@ -180,8 +180,8 @@ export default function CourseDetailPage() {
                     >
                       <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-[12px] font-bold shrink-0"
                         style={{
-                          background: isCompleted ? '#63b388' : isActive ? 'var(--accent)' : 'var(--surface)',
-                          color: isCompleted || isActive ? '#0a0a0f' : 'var(--fg-dim)',
+                          background: isCompleted ? 'var(--success)' : isActive ? 'var(--accent)' : 'var(--surface)',
+                          color: isCompleted || isActive ? 'var(--on-accent)' : 'var(--fg-dim)',
                         }}
                       >
                         {isCompleted ? <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : index + 1}
@@ -207,9 +207,9 @@ export default function CourseDetailPage() {
                 What you'll earn
               </h3>
               <ul className="text-[13px] sm:text-[14px] space-y-2" style={{ color: 'var(--fg-dim)' }}>
-                <li className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5" style={{ color: '#63b388' }} /> Certificate of completion</li>
-                <li className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5" style={{ color: '#63b388' }} /> Practical knowledge</li>
-                <li className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5" style={{ color: '#63b388' }} /> Progress tracking</li>
+                <li className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success)' }} /> Certificate of completion</li>
+                <li className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success)' }} /> Practical knowledge</li>
+                <li className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success)' }} /> Progress tracking</li>
               </ul>
             </div>
           </div>

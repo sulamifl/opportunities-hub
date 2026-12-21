@@ -42,7 +42,7 @@ const SORT_OPTIONS = ['deadline', 'recent', 'relevance'] as const;
 
 const selectClass =
   'w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-[14px] text-[var(--fg)]';
-const labelClass = 'block text-[13px] font-semibold text-[var(--fg-secondary)] mb-1.5';
+const labelClass = 'block text-[13px] font-semibold text-[var(--fg-dim)] mb-1.5';
 
 export default function OpportunityFilters({ filters, onChange, opportunities = [], onReset }: Props) {
   const t = useTranslations('filters');
@@ -81,7 +81,7 @@ export default function OpportunityFilters({ filters, onChange, opportunities = 
 
   return (
     <aside className="sidebar rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 h-fit lg:sticky lg:top-[88px]">
-      <h4 className="text-[14px] font-bold uppercase tracking-wider text-[var(--fg-muted)] mb-4">
+      <h4 className="text-[14px] font-bold uppercase tracking-wider text-[var(--muted)] mb-4">
         {t('title')}
       </h4>
 
@@ -132,7 +132,7 @@ export default function OpportunityFilters({ filters, onChange, opportunities = 
         </select>
       </div>
 
-      <label className="flex items-center gap-2 mb-4 text-[13px] cursor-pointer" style={{ color: 'var(--fg-secondary)' }}>
+      <label className="flex items-center gap-2 mb-4 text-[13px] cursor-pointer" style={{ color: 'var(--fg-dim)' }}>
         <input
           type="checkbox"
           checked={filters.international === true}

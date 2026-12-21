@@ -33,8 +33,8 @@ export default function ToastContainer({ toasts }: { toasts: Toast[] }) {
           className="glass px-5 py-3.5 flex items-center gap-3 animate-fadeIn"
           style={{
             borderLeft: `3px solid ${
-              toast.type === 'success' ? '#63b388' : 
-              toast.type === 'error' ? '#dc7864' : 
+              toast.type === 'success' ? 'var(--success)' : 
+              toast.type === 'error' ? 'var(--danger)' : 
               'var(--accent)'
             }`,
             minWidth: '280px',

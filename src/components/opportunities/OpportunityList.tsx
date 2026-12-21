@@ -54,12 +54,12 @@ export default function OpportunityList() {
     <div className="min-h-screen pt-[88px] sm:pt-[100px] px-4 sm:px-6 pb-16" style={{ background: 'var(--bg)' }}>
       <div className="max-w-[1200px] mx-auto">
         {/* Header */}
-        <div className="mb-6 sm:mb-8">
-          <div className="text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.15em] mb-2" style={{ color: 'var(--accent)' }}>
+        <div className="mb-6 sm:mb-8" data-reveal>
+          <div className="text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.15em] mb-2" style={{ color: 'var(--accent)' }}>
             {t('eyebrow')}
           </div>
-          <h2 className="font-display text-[clamp(1.75rem,6vw,3rem)] font-bold mb-2" style={{ color: 'var(--fg)' }}>
-            {t('title')}
+          <h2 className="font-display text-[clamp(1.85rem,5vw,3rem)] font-black mb-2" style={{ color: 'var(--fg)' }}>
+            <span className="gradient-text">{t('title')}</span>
           </h2>
           <p className="max-w-[640px] text-[14px] sm:text-[16px]" style={{ color: 'var(--fg-dim)' }}>
             {t('subtitle')}
@@ -91,12 +91,12 @@ export default function OpportunityList() {
         </div>
 
         {error && (
-          <div className="glass p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" style={{ borderRadius: 'var(--radius-lg)', borderColor: 'rgba(224,122,122,0.4)' }}>
+          <div className="glass p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" style={{ borderRadius: 'var(--radius-lg)', borderColor: 'var(--danger)' }}>
             <div>
               <p className="font-semibold text-[14px]" style={{ color: 'var(--fg)' }}>{t('errorTitle')}</p>
               <p className="text-[13px]" style={{ color: 'var(--fg-dim)' }}>{error}</p>
             </div>
-            <button type="button" onClick={() => refresh()} className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer" style={{ background: 'var(--accent)', color: '#0a0a0f' }}>
+            <button type="button" onClick={() => refresh()} className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
               <RefreshCw className="w-3.5 h-3.5" /> {t('retry')}
             </button>
           </div>

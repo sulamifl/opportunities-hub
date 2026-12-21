@@ -14,9 +14,9 @@ export default function CourseCard({ course, isEnrolled, progress }: Props) {
   const lessonsCount = course.lessons?.length || 0;
   const level = course.level || 'beginner';
   const levelColors: Record<string, { bg: string; color: string }> = {
-    beginner: { bg: 'rgba(99,179,136,0.18)', color: '#63b388' },
-    intermediate: { bg: 'rgba(201,169,110,0.18)', color: '#c9a96e' },
-    advanced: { bg: 'rgba(220,120,100,0.18)', color: '#dc7864' },
+    beginner: { bg: 'var(--success-soft)', color: 'var(--success)' },
+    intermediate: { bg: 'var(--accent-soft)', color: 'var(--accent)' },
+    advanced: { bg: 'var(--danger-soft)', color: 'var(--danger)' },
   };
   const l = levelColors[level] || levelColors.beginner;
 
@@ -61,10 +61,10 @@ export default function CourseCard({ course, isEnrolled, progress }: Props) {
         <div className="mt-auto">
           <div className="flex items-center justify-between mb-2 text-[13px]">
             <span style={{ color: 'var(--muted)' }}>Progress</span>
-            <span className="font-semibold" style={{ color: progress === 100 ? '#63b388' : 'var(--accent)' }}>{progress}%</span>
+            <span className="font-semibold" style={{ color: progress === 100 ? 'var(--success)' : 'var(--accent)' }}>{progress}%</span>
           </div>
           <div className="progress-bar">
-            <div className="progress-fill" style={{ width: `${progress}%`, background: progress === 100 ? '#63b388' : '' }} />
+            <div className="progress-fill" style={{ width: `${progress}%`, background: progress === 100 ? 'var(--success)' : '' }} />
           </div>
           <div className="mt-3 text-center">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: 'var(--accent)' }}>

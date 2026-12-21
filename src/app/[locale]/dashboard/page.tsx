@@ -35,11 +35,11 @@ interface RecommendationItem {
 const STATUSES: TrackerStatus[] = ['interested', 'planning', 'applied', 'accepted', 'rejected'];
 
 const STATUS_STYLE: Record<TrackerStatus, { bg: string; color: string }> = {
-  interested: { bg: 'rgba(201,169,110,0.16)', color: '#c9a96e' },
-  planning: { bg: 'rgba(130,160,220,0.16)', color: '#8aa4dc' },
-  applied: { bg: 'rgba(130,160,220,0.26)', color: '#a9bdf0' },
-  accepted: { bg: 'rgba(99,179,136,0.18)', color: '#63b388' },
-  rejected: { bg: 'rgba(224,160,160,0.14)', color: '#e0a0a0' },
+  interested: { bg: 'var(--accent-soft)', color: 'var(--accent)' },
+  planning: { bg: 'var(--info-soft)', color: 'var(--info)' },
+  applied: { bg: 'var(--info-soft)', color: 'var(--info)' },
+  accepted: { bg: 'var(--success-soft)', color: 'var(--success)' },
+  rejected: { bg: 'var(--danger-soft)', color: 'var(--danger)' },
 };
 
 function formatDate(value: string | null | undefined, locale: string): string {
@@ -222,7 +222,7 @@ export default function DashboardPage() {
                   <Loader2 className="w-4 h-4 animate-spin" /> {t('recommendations')}…
                 </div>
               ) : recError ? (
-                <p className="text-[13px]" style={{ color: '#e0a0a0' }}>{recError}</p>
+                <p className="text-[13px]" style={{ color: 'var(--danger)' }}>{recError}</p>
               ) : recommendations.length === 0 ? (
                 <p className="text-[13px]" style={{ color: 'var(--fg-dim)' }}>{t('recommendationsEmpty')}</p>
               ) : (
@@ -246,7 +246,7 @@ export default function DashboardPage() {
               <h2 className="font-bold text-[18px] mb-1" style={{ color: 'var(--fg)' }}>{t('tracker')}</h2>
               <p className="text-[13px] mb-4" style={{ color: 'var(--fg-dim)' }}>{tt('subtitle')}</p>
 
-              {trackerError && <p className="text-[13px] mb-3" style={{ color: '#e0a0a0' }}>{trackerError}</p>}
+              {trackerError && <p className="text-[13px] mb-3" style={{ color: 'var(--danger)' }}>{trackerError}</p>}
 
               {trackerLoading && entries.length === 0 ? (
                 <div className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--muted)' }}>
@@ -323,7 +323,7 @@ export default function DashboardPage() {
                                       disabled={busy}
                                       onClick={() => handleSaveNotes(entry.opportunity_id, entry.status)}
                                       className="inline-flex items-center gap-1 px-2 py-1.5 rounded-[var(--radius-sm)] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                                      style={{ background: 'var(--accent)', color: '#0a0a0f' }}
+                                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                                     >
                                       {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                                       {tt('save')}
@@ -414,9 +414,9 @@ export default function DashboardPage() {
                           <div className="text-[12px]" style={{ color: 'var(--muted)' }}>{pct}%</div>
                         </div>
                         <div className="w-full sm:w-[160px]">
-                          <div className="progress-bar"><div className="progress-fill" style={{ width: `${pct}%`, background: pct === 100 ? '#63b388' : '' }} /></div>
+                          <div className="progress-bar"><div className="progress-fill" style={{ width: `${pct}%`, background: pct === 100 ? 'var(--success)' : '' }} /></div>
                         </div>
-                        <Link href={`/courses/${course.id}`} className="rounded-full px-4 py-1.5 text-[12px] font-semibold no-underline text-center" style={{ background: 'var(--accent)', color: '#0a0a0f' }}>
+                        <Link href={`/courses/${course.id}`} className="rounded-full px-4 py-1.5 text-[12px] font-semibold no-underline text-center" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
                           {pct === 100 ? 'Review' : 'Continue'}
                         </Link>
                       </div>
@@ -490,7 +490,7 @@ export default function DashboardPage() {
                 <h2 className="font-bold text-[16px] inline-flex items-center gap-2" style={{ color: 'var(--fg)' }}>
                   <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} /> {tn('title')}
                   {unread > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: 'var(--accent)', color: '#0a0a0f' }}>{unread}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>{unread}</span>
                   )}
                 </h2>
                 {unread > 0 && (

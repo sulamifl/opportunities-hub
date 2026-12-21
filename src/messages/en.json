@@ -6,31 +6,100 @@
       "headline": "Discover a World of Educational Opportunities",
       "subheadline": "Find competitions, courses, and programs that help you grow. Learn at your own pace with a personalized AI assistant.",
       "ctaPrimary": "Find Opportunities",
-      "ctaSecondary": "Start Learning"
+      "ctaSecondary": "Start Learning",
+      "badge": "For school and university students aged 14?22",
+      "howItWorks": "How does it work?",
+      "pills": {
+        "olympiads": "Olympiads",
+        "hackathons": "Hackathons",
+        "scholarships": "Scholarships",
+        "programs": "Programs",
+        "courses": "Free courses"
+      }
     },
     "features": {
       "title": "What We Offer",
       "opportunities": {
         "title": "Educational Opportunities",
-        "description": "Competitions, olympiads, internships, and programs tailored to your interests"
+        "description": "Competitions, olympiads, internships, and programs tailored to your interests",
+        "details": "Olympiads, hackathons, scholarships and educational programs in one catalog ? with handy filters and personal picks.",
+        "bullets": [
+          "Filter by country, grade, age and cost",
+          "Deadlines and reminders in your dashboard",
+          "Application tracker: from ?interested? to ?accepted?"
+        ],
+        "cta": "Browse opportunities"
       },
       "courses": {
         "title": "Async Courses",
-        "description": "Learn at your own pace with video lessons and quizzes"
+        "description": "Learn at your own pace with video lessons and quizzes",
+        "details": "Short video lessons and quizzes you can take at your own pace ? no schedule, no pressure.",
+        "bullets": [
+          "Learn at your own pace, no schedule",
+          "Practice quiz after every lesson",
+          "Certificate when you finish a course"
+        ],
+        "cta": "Go to courses"
       },
       "aiAssistant": {
         "title": "AI Assistant Jarvis",
-        "description": "Voice assistant for recommendations and answering questions"
+        "description": "Voice assistant for recommendations and answering questions",
+        "details": "A voice and text helper that suggests where to start, answers study questions and helps you find opportunities that fit.",
+        "bullets": [
+          "Helps you decide where to start",
+          "Answers your study questions",
+          "Finds opportunities that fit you"
+        ],
+        "cta": "Open assistant"
       },
       "roadmap": {
         "title": "Personal Roadmap",
-        "description": "Visual development plan from Grade 9 to Grade 11"
-      }
+        "description": "Visual development plan from Grade 9 to Grade 11",
+        "details": "A step-by-step growth plan from grade 9 to grade 12: goals by year, matching courses and opportunities.",
+        "bullets": [
+          "Goals for grades 9 to 12",
+          "Curated courses and opportunities",
+          "Track progress and keep moving"
+        ],
+        "cta": "Open Roadmap"
+      },
+      "more": "Learn more",
+      "close": "Close"
     },
     "cta": {
       "title": "Join Opp Hub",
       "description": "Create a profile and get personalized recommendations today",
-      "button": "Start for Free"
+      "button": "Start for Free",
+      "secondary": "Browse opportunities"
+    },
+    "howItWorks": {
+      "title": "How does it work?",
+      "subtitle": "Three simple steps to your first application",
+      "step1Title": "Fill in your profile",
+      "step1Text": "Tell us your grade, interests and language ? it takes a minute.",
+      "step2Title": "Get matched",
+      "step2Text": "We show olympiads, courses and scholarships that fit, with deadlines.",
+      "step3Title": "Apply",
+      "step3Text": "Save favourites, track statuses and never miss a deadline.",
+      "cta": "Create profile",
+      "secondary": "Start learning",
+      "stepLabel": "Step"
+    },
+    "footer": {
+      "tagline": "Helping school and university students find olympiads, courses, scholarships and growth programs.",
+      "platform": "Explore",
+      "forYou": "For you",
+      "opportunities": "Opportunities",
+      "courses": "Courses",
+      "roadmap": "Roadmap",
+      "dashboard": "Dashboard",
+      "profile": "Profile",
+      "onboarding": "Set up profile",
+      "discovery": "Discovery",
+      "ctaTitle": "Ready to find your opportunity?",
+      "ctaText": "Create a profile and get personal recommendations ? free.",
+      "ctaButton": "Get started",
+      "rights": "? {year} Opp Hub. Made for school and university students in Kazakhstan & CIS."
     }
   },
   "nav": {
@@ -369,5 +438,21 @@
     "saving": "Saving...",
     "gradeLabel": "Grade",
     "skip": "Skip for now"
+  },
+  "footer": {
+    "tagline": "Helping school and university students find olympiads, courses, scholarships and growth programs.",
+    "platform": "Explore",
+    "forYou": "For you",
+    "opportunities": "Opportunities",
+    "courses": "Courses",
+    "roadmap": "Roadmap",
+    "dashboard": "Dashboard",
+    "profile": "Profile",
+    "onboarding": "Set up profile",
+    "discovery": "Discovery",
+    "ctaTitle": "Ready to find your opportunity?",
+    "ctaText": "Create a profile and get personal recommendations ? free.",
+    "ctaButton": "Get started",
+    "rights": "? {year} Opp Hub. Made for school and university students in Kazakhstan & CIS."
   }
 }

@@ -50,31 +50,33 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
   };
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center animate-fadeIn"
-      style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}
-      onClick={onClose}
-    >
-      <div className="relative w-full max-w-[420px] glass glass-xl p-5 sm:p-8 mx-4 animate-fadeIn"
+    <div className="modal-overlay" role="presentation" onClick={onClose}>
+      <div
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        style={{ maxWidth: 420 }}
         onClick={e => e.stopPropagation()}
       >
         {/* Close button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-          style={{ background: 'var(--surface)', color: 'var(--fg-dim)' }}
+          className="modal-close"
           aria-label="Close"
+          type="button"
         >
           ✕
         </button>
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center"
-            style={{ background: 'var(--accent)' }}
+          <div className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center text-[26px]"
+            style={{ background: 'var(--accent-grad)', color: 'var(--on-accent)', boxShadow: '0 10px 26px var(--accent-glow)' }}
           >
-            <span className="text-[20px]">🔐</span>
+            <span aria-hidden="true">🔐</span>
           </div>
-          <h2 className="font-display text-[1.5rem] sm:text-[1.75rem] font-bold" style={{ color: 'var(--fg)' }}>
+          <h2 id="auth-modal-title" className="font-display text-[1.5rem] sm:text-[1.75rem] font-black" style={{ color: 'var(--fg)' }}>
             {authMode === 'login' ? t('login.title') : t('register.title')}
           </h2>
           <p className="text-[13px] sm:text-[14px] mt-1" style={{ color: 'var(--fg-dim)' }}>
@@ -85,7 +87,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
         {/* Error */}
         {error && (
           <div className="mb-4 p-3 rounded-[var(--radius-sm)] text-[14px]"
-            style={{ background: 'rgba(220,120,100,0.15)', color: '#dc7864', border: '1px solid rgba(220,120,100,0.3)' }}
+            style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: '1px solid var(--danger)' }}
           >
             {error}
           </div>
@@ -103,7 +105,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full px-4 py-3 rounded-[var(--radius-sm)] text-[14px] outline-none transition-all"
-                style={{ background: 'var(--surface)', color: 'var(--fg)', border: '1px solid var(--border)' }}
+                style={{ background: 'var(--bg)', color: 'var(--fg)', border: '1.5px solid var(--border)' }}
                 onFocus={e => e.target.style.borderColor = 'var(--accent)'}
                 onBlur={e => e.target.style.borderColor = 'var(--border)'}
                 placeholder="Aruzhan S."
@@ -154,7 +156,7 @@ export default function AuthModal({ isOpen, onClose, mode = 'login' }: { isOpen:
           >
             {loading ? (
               <span className="flex items-center justify-center gap-2">
-                <span className="w-4 h-4 border-2 border-[#0a0a0f] border-t-transparent rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 {t('login.loading')}
               </span>
             ) : authMode === 'login' ? t('login.submit') : t('register.submit')}

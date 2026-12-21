@@ -42,8 +42,8 @@ export default function RoadmapPage() {
               <div key={s.grade} className="text-center flex-1 min-w-[90px] sm:min-w-[120px] cursor-pointer" onClick={() => setActiveGrade(s.grade)}>
                 <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center mx-auto mb-2 text-[16px] sm:text-[20px] font-bold transition-all"
                   style={{
-                    background: isDone ? '#63b388' : isActive ? 'var(--accent)' : 'var(--surface)',
-                    color: isDone || isActive ? '#0a0a0f' : 'var(--fg-dim)',
+                    background: isDone ? 'var(--success)' : isActive ? 'var(--accent)' : 'var(--surface)',
+                    color: isDone || isActive ? 'var(--on-accent)' : 'var(--fg-dim)',
                     border: !isDone && !isActive ? '2px solid var(--border-strong)' : 'none',
                     boxShadow: isActive ? '0 0 24px var(--accent-glow)' : 'none',
                   }}>

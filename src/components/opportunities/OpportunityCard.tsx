@@ -62,12 +62,12 @@ export default function OpportunityCard({ opportunity, isSaved, onSave, onUnsave
   };
 
   return (
-    <article className="glass glass-lg card-hover p-4 sm:p-6 flex flex-col gap-3 sm:gap-4 transition-all hover-lift">
+    <article className="glass glass-lg card-hover opp-card p-4 sm:p-6 flex flex-col gap-3 sm:gap-4 transition-all hover-lift">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2 mb-2 flex-wrap">
             <span className="badge-gold text-[11px] sm:text-[12px]">{typeLabel}</span>
-            <span className="badge-blue text-[11px] sm:text-[12px]">{formatLabel}</span>
+            <span className="badge-violet text-[11px] sm:text-[12px]">{formatLabel}</span>
             {opportunity.category && (
               <span className="text-[11px] sm:text-[12px] px-2 py-0.5 rounded-full" style={{ background: 'var(--surface)', color: 'var(--fg-dim)', border: '1px solid var(--border)' }}>
                 {opportunity.category}
@@ -77,7 +77,7 @@ export default function OpportunityCard({ opportunity, isSaved, onSave, onUnsave
               <span className="badge-green text-[11px] sm:text-[12px]">{costLabel}</span>
             )}
             {opportunity.international && (
-              <span className="text-[11px] sm:text-[12px] inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: 'rgba(130,160,220,0.15)', color: 'var(--fg)' }}>
+              <span className="text-[11px] sm:text-[12px] inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: 'var(--info-soft)', color: 'var(--fg)' }}>
                 <Globe2 className="w-3 h-3" /> {t('international')}
               </span>
             )}
@@ -98,7 +98,7 @@ export default function OpportunityCard({ opportunity, isSaved, onSave, onUnsave
           style={{
             background: isSaved ? 'var(--accent)' : 'var(--surface)',
             border: isSaved ? 'none' : '1px solid var(--border)',
-            color: isSaved ? '#0a0a0f' : 'var(--fg-dim)',
+            color: isSaved ? 'var(--on-accent)' : 'var(--fg-dim)',
           }}
           aria-label={isSaved ? t('saved') : t('save')}
           title={isAuthenticated ? (isSaved ? t('saved') : t('save')) : t('signInToSave')}
@@ -114,7 +114,7 @@ export default function OpportunityCard({ opportunity, isSaved, onSave, onUnsave
       <div className="flex flex-col gap-1.5 text-[13px]" style={{ color: 'var(--muted)' }}>
         <div className="flex items-center gap-2">
           <Calendar className="w-3.5 h-3.5 shrink-0" />
-          <span style={{ color: expired ? '#e07a7a' : days !== null && days <= 7 ? 'var(--accent)' : undefined }}>
+          <span style={{ color: expired ? 'var(--danger)' : days !== null && days <= 7 ? 'var(--accent)' : undefined }}>
             {t('deadline')}: {deadlineText}
             {!expired && days !== null && days >= 0 && (
               <> · {days === 0 ? t('today') : t('daysLeft', { days })}</>

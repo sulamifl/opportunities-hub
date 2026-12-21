@@ -125,7 +125,7 @@ export default function AdminPage() {
         {/* Stats */}
         <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-3 mb-6 sm:mb-8">
           <div className="glass p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[12px] sm:rounded-[14px] flex items-center justify-center" style={{ background: 'rgba(201,169,110,0.15)' }}>
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[12px] sm:rounded-[14px] flex items-center justify-center" style={{ background: 'var(--accent-soft)' }}>
               <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: 'var(--accent)' }} />
             </div>
             <div>
@@ -134,8 +134,8 @@ export default function AdminPage() {
             </div>
           </div>
           <div className="glass p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[12px] sm:rounded-[14px] flex items-center justify-center" style={{ background: 'rgba(99,179,136,0.15)' }}>
-              <Award className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: '#63b388' }} />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[12px] sm:rounded-[14px] flex items-center justify-center" style={{ background: 'var(--success-soft)' }}>
+              <Award className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: 'var(--success)' }} />
             </div>
             <div>
               <p className="text-[20px] sm:text-[24px] font-bold" style={{ color: 'var(--fg)' }}>{stats.opportunities}</p>
@@ -143,8 +143,8 @@ export default function AdminPage() {
             </div>
           </div>
           <div className="glass p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[12px] sm:rounded-[14px] flex items-center justify-center" style={{ background: 'rgba(130,160,220,0.15)' }}>
-              <Users className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: '#82a0dc' }} />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[12px] sm:rounded-[14px] flex items-center justify-center" style={{ background: 'var(--info-soft)' }}>
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: 'var(--info)' }} />
             </div>
             <div>
               <p className="text-[20px] sm:text-[24px] font-bold" style={{ color: 'var(--fg)' }}>{stats.users}</p>
@@ -206,7 +206,7 @@ export default function AdminPage() {
                           <LevelBadge level={item.is_admin ? 'advanced' : 'beginner'} label={item.is_admin ? 'Admin' : 'Student'} />
                         )}
                       </td>
-                      <td className="px-3 sm:px-5 py-3 sm:py-4 text-[13px] sm:text-[14px]" style={{ color: '#63b388' }}>
+                      <td className="px-3 sm:px-5 py-3 sm:py-4 text-[13px] sm:text-[14px]" style={{ color: 'var(--success)' }}>
                         {activeTab === 'opportunities' ? 'Active' : (item.is_published !== false ? 'Active' : 'Draft')}
                       </td>
                       <td className="px-3 sm:px-5 py-3 sm:py-4 text-right whitespace-nowrap">
@@ -215,7 +215,7 @@ export default function AdminPage() {
                           <Pencil className="w-3 h-3" /> <span className="hidden sm:inline">Edit</span>
                         </button>
                         <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-[12px] font-medium transition-all"
-                          style={{ background: 'transparent', color: '#dc7864', border: '1px solid rgba(220,120,100,0.3)' }}>
+                          style={{ background: 'transparent', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
                           <Trash2 className="w-3 h-3" /> <span className="hidden sm:inline">Delete</span>
                         </button>
                       </td>
@@ -242,9 +242,9 @@ export default function AdminPage() {
 
 function LevelBadge({ level, label }: { level: string; label?: string }) {
   const colors: Record<string, { bg: string; color: string }> = {
-    beginner: { bg: 'rgba(99,179,136,0.18)', color: '#63b388' },
-    intermediate: { bg: 'rgba(201,169,110,0.18)', color: '#c9a96e' },
-    advanced: { bg: 'rgba(220,120,100,0.18)', color: '#dc7864' },
+    beginner: { bg: 'var(--success-soft)', color: 'var(--success)' },
+    intermediate: { bg: 'var(--accent-soft)', color: 'var(--accent)' },
+    advanced: { bg: 'var(--danger-soft)', color: 'var(--danger)' },
   };
   const c = colors[level.toLowerCase()] || colors.beginner;
   return <span className="inline-block rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-[12px] font-semibold uppercase tracking-wide" style={{ background: c.bg, color: c.color }}>{label || level}</span>;
@@ -283,7 +283,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:gap-4">
           <div>
-            <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Title</label>
+            <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Title</label>
             <input
               type="text"
               required
@@ -295,7 +295,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
           </div>
 
           <div>
-            <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Description</label>
+            <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Description</label>
             <textarea
               rows={3}
               value={formData.description || ''}
@@ -307,7 +307,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div>
-              <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Category</label>
+              <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Category</label>
               <select
                 value={formData.category || CATEGORIES[0]}
                 onChange={e => setFormData({ ...formData, category: e.target.value })}
@@ -319,7 +319,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
 
             {type === 'courses' ? (
               <div>
-                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Level</label>
+                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Level</label>
                 <select
                   value={formData.level || 'beginner'}
                   onChange={e => setFormData({ ...formData, level: e.target.value })}
@@ -330,7 +330,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
               </div>
             ) : (
               <div>
-                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Format</label>
+                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Format</label>
                 <select
                   value={formData.format || 'online'}
                   onChange={e => setFormData({ ...formData, format: e.target.value })}
@@ -344,7 +344,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
 
           {type === 'courses' && (
             <div>
-              <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Duration (hours)</label>
+              <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Duration (hours)</label>
               <input
                 type="number"
                 min={1}
@@ -359,7 +359,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
             <>
               <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
-                  <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Min Grade</label>
+                  <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Min Grade</label>
                   <input
                     type="number"
                     min={8}
@@ -370,7 +370,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Max Grade</label>
+                  <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Max Grade</label>
                   <input
                     type="number"
                     min={8}
@@ -382,7 +382,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
                 </div>
               </div>
               <div>
-                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Requirements (comma separated)</label>
+                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Requirements (comma separated)</label>
                 <input
                   type="text"
                   value={Array.isArray(formData.requirements) ? formData.requirements.join(', ') : formData.requirements || ''}
@@ -392,7 +392,7 @@ function AdminModal({ type, item, onClose, onSave }: { type: string; item: any; 
                 />
               </div>
               <div>
-                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }}>Application Link</label>
+                <label className="block text-[12px] sm:text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }}>Application Link</label>
                 <input
                   type="url"
                   value={formData.link || ''}

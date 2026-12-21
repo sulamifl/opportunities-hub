@@ -37,7 +37,7 @@ export default function OnboardingPage() {
               style={{
                 borderColor: grade === g ? 'var(--accent)' : 'var(--border)',
                 background: grade === g ? 'var(--accent)' : 'transparent',
-                color: grade === g ? '#0a0a0f' : 'var(--fg-dim)',
+                color: grade === g ? 'var(--on-accent)' : 'var(--fg-dim)',
               }}
             >
               {t('gradeLabel')} {g}
@@ -60,7 +60,7 @@ export default function OnboardingPage() {
               style={{
                 borderColor: selectedInterests.includes(i) ? 'var(--accent)' : 'var(--border)',
                 background: selectedInterests.includes(i) ? 'var(--accent)' : 'transparent',
-                color: selectedInterests.includes(i) ? '#0a0a0f' : 'var(--fg-dim)',
+                color: selectedInterests.includes(i) ? 'var(--on-accent)' : 'var(--fg-dim)',
                 fontWeight: selectedInterests.includes(i) ? 600 : 500,
               }}
             >
@@ -86,7 +86,7 @@ export default function OnboardingPage() {
               style={{
                 borderColor: selectedGoals.includes(g) ? 'var(--accent)' : 'var(--border)',
                 background: selectedGoals.includes(g) ? 'var(--accent)' : 'transparent',
-                color: selectedGoals.includes(g) ? '#0a0a0f' : 'var(--fg-dim)',
+                color: selectedGoals.includes(g) ? 'var(--on-accent)' : 'var(--fg-dim)',
                 fontWeight: selectedGoals.includes(g) ? 600 : 500,
               }}
             >
@@ -102,7 +102,7 @@ export default function OnboardingPage() {
       render: () => (
         <div className="grid gap-3 sm:grid-cols-2 text-left max-w-[420px] mx-auto">
           <div>
-            <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }} htmlFor="onboarding-age">
+            <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }} htmlFor="onboarding-age">
               {t('age')}
             </label>
             <input
@@ -117,7 +117,7 @@ export default function OnboardingPage() {
             />
           </div>
           <div>
-            <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-secondary)' }} htmlFor="onboarding-country">
+            <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--fg-dim)' }} htmlFor="onboarding-country">
               {t('country')}
             </label>
             <input
@@ -193,7 +193,7 @@ export default function OnboardingPage() {
         {steps[step].render()}
 
         {error && (
-          <p className="mt-4 text-[13px]" style={{ color: '#e0a0a0' }}>{error}</p>
+          <p className="mt-4 text-[13px]" style={{ color: 'var(--danger)' }}>{error}</p>
         )}
 
         <div className="flex gap-2 sm:gap-3 justify-center mt-5 sm:mt-7">
@@ -212,7 +212,7 @@ export default function OnboardingPage() {
             onClick={handleNext}
             disabled={!canProceed() || loading}
             className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 text-[14px] sm:text-[15px] font-semibold cursor-pointer font-sans transition-all disabled:opacity-40"
-            style={{ background: 'var(--accent)', color: '#0a0a0f', boxShadow: '0 0 40px var(--accent-glow)' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', boxShadow: '0 0 40px var(--accent-glow)' }}
           >
             {loading ? t('saving') : step === steps.length - 1 ? t('finish') : t('continue')}
           </button>

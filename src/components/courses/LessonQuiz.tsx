@@ -43,11 +43,11 @@ export default function LessonQuiz({ questions, onComplete }: Props) {
   if (showResults) {
     return (
       <div className="glass glass-xl p-5 sm:p-8 text-center" style={{ borderRadius: 'var(--radius-lg)' }}>
-        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'rgba(201,169,110,0.15)' }}>
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: 'var(--accent-soft)' }}>
           <Trophy className="w-7 h-7 sm:w-8 sm:h-8" style={{ color: 'var(--accent)' }} />
         </div>
         <h3 className="font-display text-[20px] sm:text-[24px] font-bold mb-2" style={{ color: 'var(--fg)' }}>Quiz Results</h3>
-        <p className="text-[36px] sm:text-[48px] font-black mb-1" style={{ color: percentage >= 70 ? '#63b388' : '#dc7864' }}>
+        <p className="text-[36px] sm:text-[48px] font-black mb-1" style={{ color: percentage >= 70 ? 'var(--success)' : 'var(--danger)' }}>
           {percentage}%
         </p>
         <p className="text-[13px] sm:text-[14px] mb-5 sm:mb-6" style={{ color: 'var(--fg-dim)' }}>{correct} out of {questions.length} correct</p>
@@ -56,10 +56,10 @@ export default function LessonQuiz({ questions, onComplete }: Props) {
             const isCorrect = selectedAnswers[i] === q.correct;
             return (
               <div key={i} className="p-2.5 sm:p-3 rounded-lg flex items-start gap-2 sm:gap-3" style={{ background: 'var(--surface)' }}>
-                {isCorrect ? <CheckCircle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: '#63b388' }} /> : <XCircle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: '#dc7864' }} />}
+                {isCorrect ? <CheckCircle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--success)' }} /> : <XCircle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--danger)' }} />}
                 <div className="min-w-0">
                   <p className="text-[12px] sm:text-[13px] font-medium" style={{ color: 'var(--fg)' }}>{q.question}</p>
-                  <p className="text-[11px] sm:text-[12px]" style={{ color: isCorrect ? '#63b388' : '#dc7864' }}>
+                  <p className="text-[11px] sm:text-[12px]" style={{ color: isCorrect ? 'var(--success)' : 'var(--danger)' }}>
                     Your answer: {q.options[selectedAnswers[i]] || 'Skipped'}
                   </p>
                 </div>
@@ -102,7 +102,7 @@ export default function LessonQuiz({ questions, onComplete }: Props) {
             <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[11px] sm:text-[12px] font-bold shrink-0"
               style={{
                 background: selected === i ? 'var(--accent)' : 'var(--surface)',
-                color: selected === i ? '#0a0a0f' : 'var(--fg-dim)',
+                color: selected === i ? 'var(--on-accent)' : 'var(--fg-dim)',
               }}
             >
               {String.fromCharCode(65 + i)}
