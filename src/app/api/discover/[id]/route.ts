@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireDiscoveryAdmin } from '@/lib/user/server';
-import { reviewDraft, updateDraft, type DraftEditPatch } from '@/lib/discovery/store';
+import { deleteDraft, reviewDraft, updateDraft, type DraftEditPatch } from '@/lib/discovery/store';
 import type { CostType, OpportunityType } from '@/lib/discovery/extract';
 
 export const dynamic = 'force-dynamic';
@@ -114,4 +114,19 @@ export async function PATCH(
     return NextResponse.json({ error: result.error }, { status: 404 });
   }
   return NextResponse.json({ draft: result.draft });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const denied = await requireDiscoveryAdmin(request);
+  if (denied) return denied;
+
+  const { id } = await params;
+  const result = await deleteDraft(id);
+  if ('error' in result) {
+    return NextResponse.json({ error: result.error }, { status: 404 });
+  }
+  return NextResponse.json({ ok: true, id: result.id });
 }

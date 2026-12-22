@@ -98,7 +98,9 @@ export interface CatalogOpportunity {
 }
 
 export function dataDir(): string {
-  return path.resolve(process.cwd(), process.env.DISCOVERY_DATA_DIR ?? '.data');
+  // Пустая строка в .env.local означает «не задано» — иначе файлы падали бы в корень проекта.
+  const configured = process.env.DISCOVERY_DATA_DIR?.trim();
+  return path.resolve(process.cwd(), configured || '.data');
 }
 
 // readJson/writeJson всегда берут актуальный dataDir(), поэтому здесь только имена файлов.
@@ -168,17 +170,21 @@ export async function listDrafts(status?: DraftStatus): Promise<DraftOpportunity
 }
 
 export interface SaveResult {
+  /** Новые записи, сразу опубликованные в каталоге */
   added: number;
   skipped: number;
   /** Сразу отложено в «отклонённые», потому что срок подачи уже прошёл */
   expired: number;
   /** Сразу отложено как «не для школьников»: gradeMin 12 = вуз/аспирантура */
   offTarget: number;
+  /** Ранее лежавшие в очереди черновики, которые автоматически опубликованы сейчас */
+  promoted: number;
 }
 
 /**
- * Складывает результаты извлечения в очередь черновиков.
- * Дедуп: по id (хеш URL) и по нормализованному заголовку — в том числе против уже опубликованного каталога.
+ * Складывает результаты извлечения и сразу публикует подходящие записи в каталог.
+ * Ручное одобрение не требуется: админ только смотрит каталог и может удалить лишнее.
+ * Дедуп: по id (хеш URL), по нормализованному заголовку и кросс-языковые пары.
  */
 export async function saveExtracted(
   pairs: { item: RawItem; extracted: ExtractedOpportunity }[]
@@ -192,12 +198,12 @@ export async function saveExtracted(
     ...catalog.map((c) => normalizeTitle(c.title)),
   ]);
 
-  let added = 0;
   let skipped = 0;
   let expired = 0;
   let offTarget = 0;
   const now = new Date().toISOString();
   const nowDate = new Date(now);
+  const newIds = new Set<string>();
 
   for (const { item, extracted } of pairs) {
     const id = idFromUrl(item.url);
@@ -211,8 +217,7 @@ export async function saveExtracted(
     knownIds.add(id);
     knownTitles.add(titleKey);
 
-    // Дедлайн уже прошёл или запись не для 8–11 классов (вуз, магистратура, стажировка
-    // для выпускников) — не тратим внимание админа, сразу в отклонённые.
+    // Дедлайн уже прошёл или запись не для школьников/студентов — сразу в отклонённые.
     const past = isExpired(extracted.deadline, nowDate);
     const offAudience = !isTargetAudience(extracted);
     const autoRejected = past || offAudience;
@@ -257,14 +262,46 @@ export async function saveExtracted(
       descriptionKz: (extracted as { descriptionKz?: string | null }).descriptionKz ?? null,
     });
 
-    // added — это то, что попало в рабочую очередь; отсеянные считаем отдельно.
     if (past) expired += 1;
     else if (offAudience) offTarget += 1;
-    else added += 1;
+    else newIds.add(id);
   }
 
-  await writeJson(DRAFTS_FILE, drafts);
-  return { added, skipped, expired, offTarget };
+  // Автопубликация: и новые записи, и оставшиеся с прошлых запусков черновики.
+  // Просроченное и не наше отсеиваем, дубли (в т.ч. ru/kz копии) не публикуем.
+  const pending = drafts.filter((draft) => draft.status === 'draft');
+  let promoted = 0;
+
+  if (pending.length > 0) {
+    const viable: DraftOpportunity[] = [];
+    for (const draft of pending) {
+      if (isExpired(draft.deadline, nowDate) || !isTargetAudience(draft)) {
+        draft.status = 'rejected';
+        draft.reviewedAt = now;
+        continue;
+      }
+      viable.push(draft);
+    }
+
+    const { kept } = await filterDuplicates(viable, catalog, DEDUPE_THRESHOLD);
+    const keptIds = new Set(kept.map((draft) => draft.id));
+
+    for (const draft of viable) {
+      if (!keptIds.has(draft.id)) {
+        draft.status = 'rejected';
+        draft.reviewedAt = now;
+        if (newIds.has(draft.id)) skipped += 1;
+        continue;
+      }
+      applyReview(draft, 'approve', catalog);
+      if (!newIds.has(draft.id)) promoted += 1;
+    }
+  }
+
+  const added = drafts.filter((draft) => newIds.has(draft.id) && draft.status === 'approved').length;
+
+  await Promise.all([writeJson(DRAFTS_FILE, drafts), writeJson(CATALOG_FILE, catalog)]);
+  return { added, skipped, expired, offTarget, promoted };
 }
 
 export async function reviewDraft(
@@ -425,6 +462,24 @@ export async function updateDraft(
 
   await Promise.all([writeJson(DRAFTS_FILE, drafts), writeJson(CATALOG_FILE, catalog)]);
   return { draft };
+}
+
+/** Удаляет запись из каталога и из истории черновиков (кнопка «Удалить» в панели). */
+export async function deleteDraft(
+  id: string
+): Promise<{ deleted: true; id: string } | { error: string }> {
+  if (remote.isSupabaseStore()) return remote.remoteDeleteDraft(id);
+
+  const [drafts, catalog] = await Promise.all([readDrafts(), readCatalog()]);
+  const draftIndex = drafts.findIndex((draft) => draft.id === id);
+  const catalogIndex = catalog.findIndex((row) => row.id === id);
+  if (draftIndex < 0 && catalogIndex < 0) return { error: 'Draft not found' };
+
+  if (draftIndex >= 0) drafts.splice(draftIndex, 1);
+  if (catalogIndex >= 0) catalog.splice(catalogIndex, 1);
+
+  await Promise.all([writeJson(DRAFTS_FILE, drafts), writeJson(CATALOG_FILE, catalog)]);
+  return { deleted: true, id };
 }
 
 function normalizeDeadline(value: string): string | null {

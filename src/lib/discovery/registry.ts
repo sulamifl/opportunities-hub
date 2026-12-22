@@ -379,7 +379,9 @@ export async function recordRun(report: RunReportLike): Promise<RunRecord> {
         rejected_by_ai: report.rejected,
         deduplicated: report.skipped,
         added_to_queue: report.added,
-        published: 0,
+        published:
+          report.added +
+          (typeof report.report?.promoted === 'number' ? report.report.promoted : 0),
         errors: report.errors.slice(0, 20).join('\n').slice(0, 4000) || null,
         report: report.report,
       });

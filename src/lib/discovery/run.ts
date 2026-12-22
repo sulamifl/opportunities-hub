@@ -53,6 +53,8 @@ export interface RunReport {
   classified: number;
   rejected: number;
   added: number;
+  /** Ранее лежавшие в очереди черновики, автоматически опубликованные в этом запуске */
+  promoted: number;
   skipped: number;
   /** Записи, не прошедшие валидацию (нет названия/описания/некорректная ссылка) */
   invalid: number;
@@ -205,7 +207,7 @@ export async function runDiscovery(options: RunOptions = {}): Promise<RunReport>
   );
   void hasAI;
 
-  const { added, skipped, expired, offTarget } = await saveExtracted(translatedPairs);
+  const { added, skipped, expired, offTarget, promoted } = await saveExtracted(translatedPairs);
 
   // Мониторинг источников: статус, ошибка, сколько нашли и сколько попало в очередь.
   const addedBySource = new Map<string, number>();
@@ -246,6 +248,7 @@ export async function runDiscovery(options: RunOptions = {}): Promise<RunReport>
     classified: limited.length,
     rejected: limited.length - accepted.length,
     added,
+    promoted,
     skipped,
     invalid,
     collectErrors,

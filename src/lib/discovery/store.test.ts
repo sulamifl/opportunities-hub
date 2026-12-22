@@ -173,6 +173,91 @@ describe('batchReview', () => {
   });
 });
 
+describe('auto-publication and delete', () => {
+  const makePair = (url: string, title: string, deadline: string | null, overrides: Record<string, unknown> = {}) => ({
+    item: {
+      sourceId: 'test',
+      sourceName: 'Test Source',
+      sourceLanguage: 'ru',
+      title,
+      url,
+      summary: 'Краткое описание из источника',
+    },
+    extracted: {
+      isOpportunity: true as const,
+      title,
+      description: 'Подробное описание образовательной возможности для школьников и студентов.',
+      category: 'STEM' as const,
+      opportunityType: 'olympiad' as const,
+      format: 'online' as const,
+      gradeMin: 8,
+      gradeMax: 11,
+      ageMin: 14,
+      ageMax: 18,
+      deadline,
+      requirements: [],
+      benefits: [],
+      documents: [],
+      organizer: null,
+      country: 'KZ',
+      costType: 'free' as const,
+      citizenship: [],
+      international: false,
+      tags: [],
+      language: 'ru' as const,
+      confidence: 0.7,
+      ...overrides,
+    },
+  });
+
+  it('saveExtracted сразу публикует подходящие и отсеивает просрочку и нецелевых', async () => {
+    await seed([catalogRow], []);
+    const future = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+
+    const result = await store.saveExtracted([
+      makePair('https://example.org/auto-ok', 'Олимпиада по физике для школьников', future),
+      makePair('https://example.org/auto-past', 'Конкурс с прошедшим сроком', '2020-01-01'),
+      makePair('https://example.org/auto-phd', 'PhD Fellowship', future, { gradeMin: 12, gradeMax: 12 }),
+    ]);
+
+    expect(result.added).toBe(1);
+    expect(result.expired).toBe(1);
+    expect(result.offTarget).toBe(1);
+    expect(result.promoted).toBe(0);
+
+    const catalogIds = (await store.readCatalog()).map((row) => row.id);
+    const okId = store.idFromUrl('https://example.org/auto-ok');
+    expect(catalogIds).toContain(okId);
+    expect(catalogIds).not.toContain(store.idFromUrl('https://example.org/auto-past'));
+    expect(catalogIds).not.toContain(store.idFromUrl('https://example.org/auto-phd'));
+
+    const drafts = await store.listDrafts();
+    expect(drafts.find((item) => item.id === okId)?.status).toBe('approved');
+  });
+
+  it('saveExtracted автоматически публикует оставшиеся с прошлых запусков черновики', async () => {
+    const future = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    await seed(
+      [catalogRow],
+      [draft({ id: 'legacy', title: 'Хакатон для школьников по программированию', deadline: future, link: 'https://example.org/legacy' })]
+    );
+
+    const result = await store.saveExtracted([]);
+    expect(result.promoted).toBe(1);
+    expect((await store.readCatalog()).map((row) => row.id)).toContain('legacy');
+    expect((await store.listDrafts()).find((item) => item.id === 'legacy')?.status).toBe('approved');
+  });
+
+  it('deleteDraft удаляет запись из каталога и из черновиков', async () => {
+    await seed([catalogRow], [draft({ id: 'cat-abish', status: 'approved', title: catalogRow.title, link: catalogRow.link })]);
+    const result = await store.deleteDraft('cat-abish');
+    expect(result).toEqual({ deleted: true, id: 'cat-abish' });
+    expect((await store.readCatalog()).map((row) => row.id)).not.toContain('cat-abish');
+    expect((await store.listDrafts()).map((item) => item.id)).not.toContain('cat-abish');
+    expect(await store.deleteDraft('missing')).toEqual({ error: 'Draft not found' });
+  });
+});
+
 describe('purgeRejected', () => {
   const NOW = new Date('2026-12-09T00:00:00Z');
 

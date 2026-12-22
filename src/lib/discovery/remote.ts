@@ -296,22 +296,51 @@ export async function remoteGetKnownIds(): Promise<Set<string>> {
   return ids;
 }
 
+interface ExistingMiniRow {
+  id: string;
+  title: string | null;
+  description: string | null;
+  deadline: string | null;
+  link: string | null;
+  source_url: string | null;
+  status: string;
+  confidence: number | string | null;
+  grade_min: number | null;
+}
+
+/**
+ * Сохраняет найденное и сразу публикует подходящие записи (status = published).
+ * Заодно автоматически публикует оставшиеся с прошлых запусков черновики.
+ * Дубли (включая ru/kz копии) не публикуются; просроченное и нецелевое — rejected.
+ */
 export async function remoteSaveExtracted(
   pairs: { item: RawItem; extracted: ExtractedOpportunity }[]
 ): Promise<SaveResult> {
-  if (pairs.length === 0) return { added: 0, skipped: 0, expired: 0, offTarget: 0 };
-
   const now = new Date();
+  const nowIso = now.toISOString();
+
+  const { data: existingData, error: existingError } = await db()
+    .from('opportunities')
+    .select('id, title, description, deadline, link, source_url, status, confidence, grade_min');
+  if (existingError) throw new Error(`Supabase saveExtracted existing: ${existingError.message}`);
+  const existing = (existingData ?? []) as ExistingMiniRow[];
+  const published = existing.filter((row) => row.status !== 'draft' && row.status !== 'rejected');
+  const pending = existing.filter((row) => row.status === 'draft');
+
   let expired = 0;
   let offTarget = 0;
+  let duplicateNew = 0;
 
-  const rows = pairs.map(({ item, extracted }) => {
-    // Срок подачи прошёл или запись не для 8–11 классов — не держим её в очереди.
+  const newRows: Record<string, unknown>[] = [];
+  const validNew: { key: string; row: Record<string, unknown>; sourceUrl: string }[] = [];
+
+  for (const { item, extracted } of pairs) {
     const past = isExpired(extracted.deadline, now);
     // Логика аудитории продублирована, чтобы не тянуть значение из store (store импортирует remote).
     const offAudience = !isAudienceForSchool(extracted.gradeMin, extracted.title);
     if (past) expired += 1;
     else if (offAudience) offTarget += 1;
+    const valid = !past && !offAudience;
 
     const ext = extracted as ExtractedOpportunity & {
       titleEn?: string | null;
@@ -322,7 +351,7 @@ export async function remoteSaveExtracted(
       descriptionKz?: string | null;
       translationStatus?: 'none' | 'done' | 'failed';
     };
-    return {
+    const row: Record<string, unknown> = {
       title: extracted.title,
       description: extracted.description,
       category: extracted.category,
@@ -338,8 +367,8 @@ export async function remoteSaveExtracted(
       source_id: item.sourceId,
       language: extracted.language,
       confidence: extracted.confidence,
-      status: past || offAudience ? ('rejected' as const) : ('draft' as const),
-      is_featured: false,
+      status: valid ? 'published' : 'rejected',
+      is_featured: valid && extracted.confidence >= 0.65,
       opportunity_type: extracted.opportunityType,
       organizer: extracted.organizer,
       country: extracted.country,
@@ -358,21 +387,134 @@ export async function remoteSaveExtracted(
       description_en: ext.descriptionEn ?? null,
       description_ru: ext.descriptionRu ?? null,
       description_kz: ext.descriptionKz ?? null,
-      last_checked_at: now.toISOString(),
+      last_checked_at: nowIso,
     };
-  });
+    newRows.push(row);
+    if (valid) validNew.push({ key: hashUrl(item.url), row, sourceUrl: item.url });
+  }
 
-  const { data, error } = await db()
-    .from('opportunities')
-    .upsert(rows, { onConflict: 'source_url', ignoreDuplicates: true })
-    .select('id');
+  const rejectIds = new Set<string>();
+  const pendingValid: ExistingMiniRow[] = [];
+  for (const row of pending) {
+    if (isExpired(row.deadline, now) || !isAudienceForSchool(row.grade_min, row.title)) {
+      rejectIds.add(row.id);
+    } else {
+      pendingValid.push(row);
+    }
+  }
 
-  if (error) throw new Error(`Supabase saveExtracted: ${error.message}`);
+  const publishedIds = new Set(published.map((row) => row.id));
+  const candidateIds = new Set<string>([
+    ...pendingValid.map((row) => row.id),
+    ...validNew.map((entry) => entry.key),
+  ]);
+  const groups = await findDuplicateGroups(
+    [
+      ...published.map((row) => ({
+        id: row.id,
+        title: row.title ?? '',
+        link: row.link ?? row.source_url,
+        deadline: row.deadline,
+        description: row.description,
+      })),
+      ...pendingValid.map((row) => ({
+        id: row.id,
+        title: row.title ?? '',
+        link: row.link ?? row.source_url,
+        deadline: row.deadline,
+        description: row.description,
+      })),
+      ...validNew.map((entry) => ({
+        id: entry.key,
+        title: String(entry.row.title ?? ''),
+        link: entry.sourceUrl,
+        deadline: (entry.row.deadline as string | null) ?? null,
+        description: String(entry.row.description ?? ''),
+      })),
+    ],
+    { threshold: DEDUPE_THRESHOLD }
+  );
 
-  const inserted = data?.length ?? 0;
-  // inserted включает и отсеянные — их не показываем как пополнение очереди.
-  const added = Math.max(0, inserted - expired - offTarget);
-  return { added, skipped: rows.length - inserted, expired, offTarget };
+  const dropIds = new Set<string>();
+  for (const group of groups) {
+    const members = [group.keep, ...group.drop];
+    if (members.some((id) => publishedIds.has(id))) {
+      for (const id of members) {
+        if (candidateIds.has(id) && !publishedIds.has(id)) dropIds.add(id);
+      }
+    } else {
+      for (const id of members) {
+        if (candidateIds.has(id) && id !== group.keep) dropIds.add(id);
+      }
+    }
+  }
+
+  const promotedIds: string[] = [];
+  for (const row of pendingValid) {
+    if (dropIds.has(row.id)) rejectIds.add(row.id);
+    else promotedIds.push(row.id);
+  }
+
+  if (rejectIds.size > 0) {
+    const { error } = await db()
+      .from('opportunities')
+      .update({ status: 'rejected', updated_at: nowIso })
+      .in('id', [...rejectIds]);
+    if (error) throw new Error(`Supabase saveExtracted reject: ${error.message}`);
+  }
+
+  if (promotedIds.length > 0) {
+    const { error } = await db()
+      .from('opportunities')
+      .update({ status: 'published', updated_at: nowIso })
+      .in('id', promotedIds);
+    if (error) throw new Error(`Supabase saveExtracted promote: ${error.message}`);
+
+    const featured = pendingValid
+      .filter((row) => promotedIds.includes(row.id) && Number(row.confidence ?? 0) >= 0.65)
+      .map((row) => row.id);
+    if (featured.length > 0) {
+      const { error: featuredError } = await db()
+        .from('opportunities')
+        .update({ is_featured: true })
+        .in('id', featured);
+      if (featuredError) throw new Error(`Supabase saveExtracted featured: ${featuredError.message}`);
+    }
+  }
+
+  const publishedNewUrls = new Set<string>();
+  for (const entry of validNew) {
+    if (dropIds.has(entry.key)) {
+      entry.row.status = 'rejected';
+      entry.row.is_featured = false;
+      duplicateNew += 1;
+    } else {
+      publishedNewUrls.add(entry.sourceUrl);
+    }
+  }
+
+  let inserted = 0;
+  let added = 0;
+  if (newRows.length > 0) {
+    const { data, error } = await db()
+      .from('opportunities')
+      .upsert(newRows, { onConflict: 'source_url', ignoreDuplicates: true })
+      .select('id, source_url');
+
+    if (error) throw new Error(`Supabase saveExtracted: ${error.message}`);
+
+    const insertedRows = (data ?? []) as { id: string; source_url: string | null }[];
+    inserted = insertedRows.length;
+    added = insertedRows.filter((row) => row.source_url && publishedNewUrls.has(row.source_url)).length;
+  }
+
+  return {
+    added,
+    skipped: Math.max(0, newRows.length - inserted) + duplicateNew,
+    expired,
+    offTarget,
+    promoted: promotedIds.length,
+  };
 }
 
 export async function remoteReviewDraft(
@@ -455,6 +597,35 @@ export async function remoteUpdateDraft(
   const { data, error } = await db().from('opportunities').update(update).eq('id', target.id).select('*').single();
   if (error) return { error: error.message };
   return { draft: toDraft(data as OpportunityRow) };
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Полное удаление записи из Supabase (кнопка «Удалить» в панели). */
+export async function remoteDeleteDraft(
+  id: string
+): Promise<{ deleted: true; id: string } | { error: string }> {
+  let targetId: string | null = null;
+
+  if (UUID_PATTERN.test(id)) {
+    const { data, error } = await db().from('opportunities').select('id').eq('id', id).limit(1);
+    if (error) return { error: error.message };
+    targetId = (data?.[0] as { id?: string } | undefined)?.id ?? null;
+  }
+
+  if (!targetId) {
+    const { data, error } = await db().from('opportunities').select('id, source_url');
+    if (error) return { error: error.message };
+    const rows = (data ?? []) as { id: string; source_url: string | null }[];
+    const match = rows.find((row) => typeof row.source_url === 'string' && hashUrl(row.source_url) === id);
+    targetId = match?.id ?? null;
+  }
+
+  if (!targetId) return { error: 'Draft not found' };
+
+  const { error } = await db().from('opportunities').delete().eq('id', targetId);
+  if (error) return { error: error.message };
+  return { deleted: true, id };
 }
 
 /** Тот же порог, что `DEDUPE_THRESHOLD` в store. */

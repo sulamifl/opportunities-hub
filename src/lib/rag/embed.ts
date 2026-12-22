@@ -5,7 +5,7 @@ import { aiClient, hasAI } from '@/lib/ai/qwen';
 
 export const EMBED_MODEL = process.env.QWEN_EMBED_MODEL ?? 'text-embedding-v4';
 
-const DATA_DIR = path.resolve(process.cwd(), process.env.DISCOVERY_DATA_DIR ?? '.data');
+const DATA_DIR = path.resolve(process.cwd(), process.env.DISCOVERY_DATA_DIR?.trim() || '.data');
 const CACHE_FILE = path.join(DATA_DIR, 'embed-cache.json');
 
 type Cache = Record<string, number[]>;

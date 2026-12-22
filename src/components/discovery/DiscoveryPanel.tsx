@@ -279,7 +279,7 @@ export default function DiscoveryPanel() {
   const [sources, setSources] = useState<SourceRow[]>([]);
   const [runs, setRuns] = useState<RunRecord[]>([]);
   const [aiConfigured, setAiConfigured] = useState(true);
-  const [filter, setFilter] = useState<Filter>('draft');
+  const [filter, setFilter] = useState<Filter>('approved');
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -390,7 +390,9 @@ export default function DiscoveryPanel() {
       const r = data.report;
       setRejected(Array.isArray(r.rejectedSamples) ? r.rejectedSamples : []);
       setReport(
-        `Собрано ${r.collected}, классифицировано ${r.classified}, отклонено ${r.rejected}, добавлено в очередь ${r.added}, дублей ${r.skipped}, не прошло валидацию ${r.invalid ?? 0}` +
+        `Собрано ${r.collected}, классифицировано ${r.classified}, отклонено ${r.rejected}, опубликовано ${r.added}` +
+          (r.promoted ? ` + из очереди ${r.promoted}` : '') +
+          `, дублей ${r.skipped}, не прошло валидацию ${r.invalid ?? 0}` +
           (r.enriched ? ` · дочитано страниц ${r.enriched}, дедлайнов найдено ${r.deadlinesFound}` : '') +
           (r.expired ? ` · просрочено отсеяно ${r.expired}` : '') +
           (r.offTarget ? ` · вне аудитории отсеяно ${r.offTarget}` : '') +
@@ -598,6 +600,29 @@ export default function DiscoveryPanel() {
     }
   };
 
+  const removeDraft = async (draft: Draft) => {
+    if (!window.confirm(`Удалить «${draft.title}» из каталога? Это действие нельзя отменить.`)) return;
+    setBusyId(draft.id);
+    try {
+      const response = await api(`/api/discover/${encodeURIComponent(draft.id)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setReport(`Ошибка: ${data.error ?? response.statusText}`);
+        return;
+      }
+      if (editingId === draft.id) {
+        setEditingId(null);
+        setEditForm(null);
+      }
+      setReport(`Удалено из каталога: «${draft.title}»`);
+      await load(filter);
+    } catch (error) {
+      setReport(error instanceof Error ? error.message : 'Не удалось удалить запись');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const startEdit = (draft: Draft) => {
     setEditingId(draft.id);
     setEditForm(toEditForm(draft));
@@ -765,10 +790,10 @@ export default function DiscoveryPanel() {
               Opp Hub Admin
             </div>
             <h1 className="font-display text-[clamp(1.6rem,5vw,2.6rem)] font-bold" style={{ color: 'var(--fg)' }}>
-              Сбор и модерация возможностей
+              Сбор и публикация возможностей
             </h1>
             <p className="text-[13px] sm:text-[14px] mt-1" style={{ color: 'var(--muted)' }}>
-              Конвейер обходит {enabledSources.length} включённых источников: собирает, извлекает данные, проверяет, переводит и складывает в очередь на модерацию.
+              Конвейер обходит {enabledSources.length} включённых источников и сам публикует подходящие возможности в каталог — они сразу видны пользователям. Здесь можно удалить лишнее, исправить запись или управлять источниками.
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -874,7 +899,7 @@ export default function DiscoveryPanel() {
         {stats && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
             {[
-              { label: 'В очереди', value: stats.draft },
+              { label: 'Черновики', value: stats.draft },
               { label: 'Опубликовано', value: stats.approved },
               { label: 'Отклонено', value: stats.rejected },
               { label: 'В каталоге', value: stats.catalog },
@@ -891,7 +916,7 @@ export default function DiscoveryPanel() {
         {/* Tabs */}
         <div className="flex items-center gap-2 mb-4 flex-wrap">
           {([
-            { id: 'queue' as Tab, label: 'Модерация', icon: ListChecks },
+            { id: 'queue' as Tab, label: 'Возможности', icon: ListChecks },
             { id: 'sources' as Tab, label: `Источники (${sources.length})`, icon: Database },
             { id: 'monitoring' as Tab, label: 'Мониторинг', icon: Activity },
           ]).map((item) => {
@@ -940,7 +965,7 @@ export default function DiscoveryPanel() {
                     border: 'none',
                   }}
                 >
-                  {value === 'draft' ? 'Очередь' : value === 'approved' ? 'Опубликованные' : value === 'rejected' ? 'Отклонённые' : 'Все'}
+                  {value === 'draft' ? 'Черновики' : value === 'approved' ? 'Опубликованные' : value === 'rejected' ? 'Отклонённые' : 'Все'}
                 </button>
               ))}
             </div>
@@ -1119,8 +1144,21 @@ export default function DiscoveryPanel() {
                               </button>
                             </>
                           ) : (
-                            <span className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{draft.status}</span>
+                            <span className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>
+                              {draft.status === 'approved' ? 'в каталоге' : 'отклонено'}
+                            </span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => removeDraft(draft)}
+                            disabled={busyId === draft.id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium disabled:opacity-50 cursor-pointer"
+                            style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
+                            title="Удалить запись из каталога и истории"
+                          >
+                            {busyId === draft.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                            Удалить
+                          </button>
                         </div>
                       </div>
 
@@ -1264,7 +1302,7 @@ export default function DiscoveryPanel() {
                 Запустить выбранные ({selectedSourceIds.length})
               </button>
               <span className="text-[12px]" style={{ color: 'var(--muted)' }}>
-                Новые источники добавляются администратором; публикация возможностей — только после модерации.
+                Новые источники добавляются администратором; найденные возможности публикуются автоматически и сразу видны в каталоге.
               </span>
             </div>
 
@@ -1491,7 +1529,7 @@ export default function DiscoveryPanel() {
                         <th className="p-2 font-medium">Триггер</th>
                         <th className="p-2 font-medium">Источники</th>
                         <th className="p-2 font-medium">Собрано</th>
-                        <th className="p-2 font-medium">В очередь</th>
+                        <th className="p-2 font-medium">Опубликовано</th>
                         <th className="p-2 font-medium">Дубли</th>
                         <th className="p-2 font-medium">Отсеяно</th>
                         <th className="p-2 font-medium">Ошибки</th>
@@ -1550,7 +1588,7 @@ export default function DiscoveryPanel() {
                     : 'LLM не настроен: работает детерминированное извлечение по правилам; переводы не создаются, пока не заданы ключи.'}
                 </p>
                 <p className="text-[12px] mt-2" style={{ color: 'var(--muted)' }}>
-                  Непроверенные и дублирующиеся записи не публикуются автоматически — нужна модерация.
+                  Найденные возможности публикуются автоматически и сразу видны в каталоге; дубли, просроченные и нецелевые записи отсеиваются. Лишнее можно удалить кнопкой «Удалить».
                 </p>
               </section>
 
