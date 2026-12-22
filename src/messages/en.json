@@ -7,7 +7,7 @@
       "subheadline": "Find competitions, courses, and programs that help you grow. Learn at your own pace with a personalized AI assistant.",
       "ctaPrimary": "Find Opportunities",
       "ctaSecondary": "Start Learning",
-      "badge": "For school and university students aged 14?22",
+      "badge": "For school and university students aged 14–22",
       "howItWorks": "How does it work?",
       "pills": {
         "olympiads": "Olympiads",
@@ -22,18 +22,18 @@
       "opportunities": {
         "title": "Educational Opportunities",
         "description": "Competitions, olympiads, internships, and programs tailored to your interests",
-        "details": "Olympiads, hackathons, scholarships and educational programs in one catalog ? with handy filters and personal picks.",
+        "details": "Olympiads, hackathons, scholarships and educational programs in one catalog — with handy filters and personal picks.",
         "bullets": [
           "Filter by country, grade, age and cost",
           "Deadlines and reminders in your dashboard",
-          "Application tracker: from ?interested? to ?accepted?"
+          "Application tracker: from “interested” to “accepted”"
         ],
         "cta": "Browse opportunities"
       },
       "courses": {
         "title": "Async Courses",
         "description": "Learn at your own pace with video lessons and quizzes",
-        "details": "Short video lessons and quizzes you can take at your own pace ? no schedule, no pressure.",
+        "details": "Short video lessons and quizzes you can take at your own pace — no schedule, no pressure.",
         "bullets": [
           "Learn at your own pace, no schedule",
           "Practice quiz after every lesson",
@@ -76,7 +76,7 @@
       "title": "How does it work?",
       "subtitle": "Three simple steps to your first application",
       "step1Title": "Fill in your profile",
-      "step1Text": "Tell us your grade, interests and language ? it takes a minute.",
+      "step1Text": "Tell us your grade, interests and language — it takes a minute.",
       "step2Title": "Get matched",
       "step2Text": "We show olympiads, courses and scholarships that fit, with deadlines.",
       "step3Title": "Apply",
@@ -84,22 +84,6 @@
       "cta": "Create profile",
       "secondary": "Start learning",
       "stepLabel": "Step"
-    },
-    "footer": {
-      "tagline": "Helping school and university students find olympiads, courses, scholarships and growth programs.",
-      "platform": "Explore",
-      "forYou": "For you",
-      "opportunities": "Opportunities",
-      "courses": "Courses",
-      "roadmap": "Roadmap",
-      "dashboard": "Dashboard",
-      "profile": "Profile",
-      "onboarding": "Set up profile",
-      "discovery": "Discovery",
-      "ctaTitle": "Ready to find your opportunity?",
-      "ctaText": "Create a profile and get personal recommendations ? free.",
-      "ctaButton": "Get started",
-      "rights": "? {year} Opp Hub. Made for school and university students in Kazakhstan & CIS."
     }
   },
   "nav": {
@@ -451,8 +435,8 @@
     "onboarding": "Set up profile",
     "discovery": "Discovery",
     "ctaTitle": "Ready to find your opportunity?",
-    "ctaText": "Create a profile and get personal recommendations ? free.",
+    "ctaText": "Create a profile and get personal recommendations — free.",
     "ctaButton": "Get started",
-    "rights": "? {year} Opp Hub. Made for school and university students in Kazakhstan & CIS."
+    "rights": "© {year} Opp Hub. Made for school and university students in Kazakhstan & CIS."
   }
 }
